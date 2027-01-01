@@ -2209,6 +2209,12 @@ task-control 和 taskControl 使用同一可选纳秒十进制字符串，严格
 
 关联原需求 02,15,16,23,30,32,37,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-47u / 48h · 工作台逐单查看心跳并处理未决
+
+可写实例的安装与差值任务按尝试号显示最近心跳和处理后果。取消不改账本，确认后收起旧卡片操作，不自动重发或重载其他输入。320 像素 Chromium 键盘实测撤回确认、核对期间派发、刷新后转为未知并持锁，再次打开须核对停止证据。v4_recovery_target、task_core_workbench 两套通过，JS 语法通过。仅隔离工作台。
+
+关联原需求 02,15,16,21,23,30,32,33,34,37,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 8d064dde6f587d4a54137ca89a6b79c3dde06c04。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续为当前任务提供键盘可用的只读心跳核对与单项恢复，再汇总 R25。
+上一笔已回读提交 9ae7022e2eb8b29175ddf7ccb4e4e1717c75f13c。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续完成 R25 独立综合回归汇总，随后核对个人资料与认知资产路径。

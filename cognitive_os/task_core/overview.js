@@ -4575,6 +4575,46 @@ function ownerSessionPanel(list, state, project) {
   card.append(message, selection);
 }
 
+function recoveryReview(item, task) {
+  const box = el("div", "", "row");
+  box.setAttribute("aria-live", "polite");
+  button(item, "核对本次心跳", async () => {
+    box.replaceChildren();
+    const ref = {task:task.id, attempt:task.current_attempt};
+    try {
+      const record = await request("taskControl", {operation:"recovery_target", ...ref});
+      if (record.task !== ref.task || record.attempt !== ref.attempt || record.state !== task.state ||
+          typeof record.heartbeat_ns !== "string" || !/^[1-9][0-9]{0,18}$/.test(record.heartbeat_ns)) throw Error();
+      const date = new Date(Number(BigInt(record.heartbeat_ns) / 1000000n));
+      const running = task.state === "running";
+      const effect = running ? "标为结果待核实，保留资源。执行端仍可能在工作。" :
+        "按未派发失败结束，释放本次资源。";
+      box.append(el("small", "尝试 " + ref.attempt + " · 最近心跳（本机时间）" + date.toLocaleString()),
+        el("small", "请先在执行端核实异常。心跳时间无法证明任务停止。继续仅处理这次尝试，将" + effect));
+      button(box, running ? "标为结果待核实" : "结束未派发尝试", async () => {
+        if (!confirm("已在执行端排查异常，确认仅处理任务 " + ref.task + " 的本次尝试？" + effect)) return;
+        box.replaceChildren();
+        try {
+          const result = await request("taskControl", {operation:"recover_one", ...ref, confirmed:true,
+            state:task.state, heartbeat_ns:record.heartbeat_ns});
+          if (result.task !== ref.task || result.attempt !== ref.attempt ||
+              result.state !== (running ? "unknown" : "failed")) throw Error();
+          item.dataset.state = result.state;
+          item.replaceChildren(el("strong", task.project + " · " + task.id), box);
+          box.textContent = "本次处理后状态为" + labels[result.state] + "。请刷新核对当前状态。";
+        } catch {
+          delete item.dataset.state;
+          item.replaceChildren(el("strong", task.project + " · " + task.id), box);
+          box.textContent = "未确认处理结果。心跳或阶段可能已变化，请刷新核对，勿重复提交。";
+        }
+      });
+    } catch {
+      box.textContent = "无法确认本次心跳，请刷新核对原任务。";
+    }
+  });
+  item.append(box);
+}
+
 function stopReview(item, task) {
   const box = el("div", "", "row");
   const ref = {task:task.id, attempt:task.current_attempt};
@@ -4745,6 +4785,9 @@ async function reload() {
       if (data.workbench && nextStepHints[task.state]) {
         item.append(el("small", nextStepHints[task.state]));
       }
+      if (data.read_only === false && task.current_attempt && (!task.owner_project || selected) &&
+          ((enabled && task.cpu_difference === true) || (installRoom && task.installation)) &&
+          ["admitted", "running"].includes(task.state)) recoveryReview(item, task);
       if (data.read_only === false && task.current_attempt && (!task.owner_project || selected) &&
           ["unknown", "cancel_requested"].includes(task.state)) stopReview(item, task);
       if (task.current_attempt && (!task.owner_project || selected) && ["accepted","failed","cancelled"].includes(task.state)) {
