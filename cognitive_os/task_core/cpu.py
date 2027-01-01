@@ -73,6 +73,17 @@ def store_object(path, ref, data):
         syncdir(target.parent)
 
 
+def verify_acceptance(db, task, artifact, values, output):
+    expected = values[0] - values[1]
+    args = dict(operation="review", task=task, attempt=artifact["attempt"],
+                artifact_digest=artifact["digest"], expected=expected, accept=True, confirmed=True)
+    evidence = digest(json.dumps(args, sort_keys=True).encode())
+    decision = db.execute("SELECT criteria_ref,evidence_hash FROM reviews WHERE attempt=?",
+                          (artifact["attempt"],)).fetchone()
+    if output != str(expected).encode() or not decision or tuple(decision) != ("difference_v1", evidence):
+        raise ValueError("calculation acceptance mismatch")
+
+
 def inspect(path, task, *, identity_only=False, project=None, db=None):
     from contextlib import nullcontext
     from . import local
@@ -106,6 +117,8 @@ def inspect(path, task, *, identity_only=False, project=None, db=None):
             if artifact["artifact_ref"] != info["attempt"]:
                 raise ValueError("invalid calculation receipt")
             output = read_object(path, info["attempt"], artifact["digest"])
+            if row["state"] == "accepted":
+                verify_acceptance(db, task, artifact, values, output)
             info.update(result=int(output), artifact_digest=artifact["digest"])
         return info
 

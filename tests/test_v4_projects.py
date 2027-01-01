@@ -101,6 +101,37 @@ class Projects(unittest.TestCase):
         anchor = instance_archive.build(self.config.parent, self.root / "backup")
         instance_archive.build(self.root / "backup", self.root / "restore", anchor)
 
+    def test_wrong_review_cannot_close_or_supply_a_result(self):
+        done = self.ready()
+        task = done["task"]
+        item = self.post("execute", task=task, revision=1, fingerprint=done["fingerprint"])
+        self.post("review", task=task, attempt=item["attempt"], artifact_digest=item["artifact_digest"],
+                  expected=47, accept=True, confirmed=True)
+        with self.core._transaction() as db:
+            db.execute("UPDATE reviews SET evidence_hash=? WHERE attempt=?", ("1"*64, item["attempt"]))
+        for check in (self.close, lambda: self.post("inspect", task=task),
+                      lambda: instance_archive.build(self.config.parent, self.root / "broken")):
+            with self.assertRaisesRegex(ValueError, "calculation acceptance mismatch"):
+                check()
+        self.assertEqual(self.summary()["state"], "open")
+
+    def test_cancel_after_rejection_preserves_receipt_for_closure(self):
+        done = self.ready()
+        task = done["task"]
+        item = self.post("execute", task=task, revision=1, fingerprint=done["fingerprint"])
+        self.post("review", task=task, attempt=item["attempt"], artifact_digest=item["artifact_digest"],
+                  expected=0, accept=False, confirmed=True)
+        self.post("cancel", task=task, confirmed=True)
+        receipt = cpu.object_path(self.core.path, item["attempt"])
+        receipt.write_bytes(b"48")
+        with self.assertRaises(ValueError):
+            self.close()
+        with self.assertRaises(ValueError):
+            instance_archive.build(self.config.parent, self.root / "incomplete")
+        receipt.write_bytes(b"47")
+        self.assertEqual(self.close()["state"], "closed")
+        self.assertTrue(instance_archive.build(self.config.parent, self.root / "closed"))
+
     def test_unknown_and_cancel_requested_hold(self):
         info = self.ready()
         task = info["task"]

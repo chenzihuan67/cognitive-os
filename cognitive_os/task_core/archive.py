@@ -195,7 +195,11 @@ def validate_difference(db, row, path):
         require(artifact["artifact_ref"] == row["current_attempt"])
         output = cpu.read_object(path, artifact["artifact_ref"], artifact["digest"])
         if row["state"] == "accepted":
-            require(output == str(values[0] - values[1]).encode())
+            cpu.verify_acceptance(db, row["id"], artifact, values, output)
+    elif row["state"] in ("failed", "cancelled"):
+        for artifact in db.execute("SELECT * FROM artifacts WHERE task=?", (row["id"],)):
+            require(artifact["artifact_ref"] == artifact["attempt"])
+            cpu.read_object(path, artifact["attempt"], artifact["digest"])
 
 
 def validate_install(db, row, path):
