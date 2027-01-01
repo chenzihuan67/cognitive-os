@@ -2467,6 +2467,12 @@ Ollama 下载注入提交前故障，旧实现重开实测 admitted。新增 Cor
 
 关联原需求 03,06,07,08,11,13,14,17,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-34z / 40l · 从逐轮选法结果核对留出原件
+
+工作台显示逐轮选法及固定双字、完整词串三组计数。展开一轮可查内部得分、判定和本人判断，现场按版本重新核对原件。少于每类三份时解释缺口。320 像素 Chromium tests_browser.v4_nested_selection 通过，覆盖键盘、六轮、停用后重新查证和复算时移除旧输出。v4_sample 通过，五份时无可执行入口。只读隔离复核，未自动改检索。
+
+关联原需求 03,07,11,13,14,33,34,37,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 093b6ea8f973de835f38bf3305dfff0fca47fc48。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续接入逐轮核对与原件回查，验证窄屏及停用后拒读。
+上一笔已回读提交 ab9b9d56638e9354dfdfb7560d1d22cea09556e8。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续检查模型拉取长连接、断流、撤回及重开状态。

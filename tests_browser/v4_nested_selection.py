@@ -1,0 +1,59 @@
+"""Check nested method selection and version-bound original review on a narrow viewport."""
+import os
+
+from playwright.sync_api import expect, sync_playwright
+
+from tests.test_v4_retrieval import Retrieval
+from tests.test_task_writes import OwnerFixture
+
+
+def main():
+    env = Retrieval()
+    try:
+        env.setUp()
+        note = env.post(**env.args)
+        ref = dict(id=note["id"], expected=note["entry_digest"])
+        for i, prefix in enumerate(("cat", "dog")):
+            for word in ("longalpha", "longbeta", "longgamma"):
+                env.accept(prefix+word, "IR " + prefix + " " + word + "s"*i)
+        sample = env.post(operation="compare_alias", **ref)
+        labels = [dict(task=h["task"], index=h["index"], artifact_digest=h["artifact_digest"],
+                       relevant="cat" in h["text"]) for h in sample["additional"]]
+        saved = env.post(operation="start_sample", labels=labels, confirmed=True, reason="核对", **ref)
+        OwnerFixture.start(env)
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(executable_path=os.environ["STUDIO_CHROMIUM_EXECUTABLE"])
+            try:
+                page = browser.new_page(viewport={"width": 320, "height": 830})
+                page.goto(env.origin + "#" + env.key)
+                panel = page.locator("#documentPanel")
+                panel.get_by_text("检验选择方法的表现", exact=True).press("Enter")
+                run = panel.get_by_role("button", name="逐份留出并重新选法")
+                run.press("Enter")
+                expect(panel).to_contain_text("共 6 轮")
+                expect(panel).to_contain_text("固定完整词串 · 正确 6")
+                panel.locator("summary").filter(has_text="第 1 条 ·").press("Enter")
+                expect(panel).to_contain_text("其余 5 份逐份留出")
+                check = panel.get_by_role("button", name="核对本轮留出原件")
+                check.press("Enter")
+                first = sample["additional"][0]["text"]
+                expect(panel.locator("div:focus")).to_contain_text(first)
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                assert env.post(operation="list")["notes"][0]["entry_digest"] == saved["entry_digest"]
+                env.post(operation="stop_feedback", id=note["id"], expected=saved["entry_digest"],
+                         confirmed=True, reason="停用")
+                check.press("Enter")
+                expect(panel.locator("div:focus")).to_contain_text("标注或原件未核对")
+                expect(panel.locator("div:focus")).not_to_contain_text(first)
+                run.press("Enter")
+                expect(panel).to_contain_text("无法复算")
+                expect(panel).not_to_contain_text("共 6 轮")
+            finally:
+                browser.close()
+    finally:
+        env.doCleanups()
+    print("V4_NESTED_SELECTION_OK")
+
+
+if __name__ == "__main__":
+    main()

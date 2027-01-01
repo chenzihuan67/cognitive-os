@@ -161,6 +161,8 @@ def main():
                 panel.get_by_label("已核对原件，同意长期追加这一条标注").check()
                 panel.get_by_role("button", name="追加到已存标注").click()
                 expect(panel).to_contain_text("已长期保存 5 条标注")
+                expect(panel).to_contain_text("相关和误中各至少需要 3 份原件")
+                expect(panel.get_by_role("button", name="逐份留出并重新选法", include_hidden=True)).to_have_count(0)
                 expect(panel).to_contain_text("上次补标所用目标仍有效")
                 goals = panel.locator("#ownerGoals")
                 goals.locator("summary").first.click()

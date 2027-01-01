@@ -3820,6 +3820,61 @@ async function documentsPanel(list, revisions) {
           });
           reviewLabels.append(preview);
           row.append(reviewLabels);
+          const audit = el("details", "");
+          audit.append(el("summary", "检验选择方法的表现"),
+            el("small", "每轮留出一份原件，其余逐份留出选法，正确数相同选双字。只用选好的方法判断这一轮留出的原件。仅复算这组标注，不能代替另测新资料。"));
+          const positive = selected.filter(v => v.relevant).length;
+          const report = el("div", "", "row");
+          report.setAttribute("aria-live", "polite");
+          if (Math.min(positive, selected.length-positive) < 3) {
+            audit.append(el("small", "相关和误中各至少需要 3 份原件。当前相关 " + positive +
+              " 份，误中 " + (selected.length-positive) + " 份。"));
+          } else button(audit, "逐份留出并重新选法", async () => {
+            report.replaceChildren();
+            try {
+              const score = await request("sourceNote", {operation:"nested_selection", ...ref});
+              if (score.scope !== "nested_saved_labels" || score.training !== selected.length ||
+                  score.cases.length !== selected.length || score.automatic_application !== false) throw Error();
+              const methods = {selected:"逐轮选法", words:"固定完整词串", bigrams:"固定双字"};
+              const metrics = {correct:"正确", missed:"漏掉", false_positive:"误中", uncertain:"不确定"};
+              report.append(el("strong", "共 " + score.training + " 轮，未更改检索或标注"));
+              for (const [key, label] of Object.entries(methods)) {
+                report.append(el("p", label + " · " + Object.entries(metrics).map(([k, name]) =>
+                  name + " " + score.counts[key][k]).join("，")));
+              }
+              for (const [i, trial] of score.cases.entries()) {
+                if (trial.position !== i) throw Error();
+                const counts = trial.inner_correct;
+                const fold = el("details", "");
+                fold.append(el("summary", "第 " + (i+1) + " 条 · " + metrics[trial.outcomes.selected]),
+                  el("small", "其余 " + (selected.length-1) + " 份逐份留出，双字正确 " + counts.bigrams +
+                    "，完整词串正确 " + counts.words + "。本轮选择" + (trial.method === "words" ? "完整词串" : "双字") +
+                    "，判定" + (trial.predicted === null ? "不确定" : trial.predicted ? "相关" : "误中") +
+                    "，本人标注" + (selected[i].relevant ? "相关" : "误中") + "。"));
+                const source = el("div", "");
+                button(fold, "核对本轮留出原件", async () => {
+                  source.replaceChildren();
+                  try {
+                    const result = await request("sourceNote", {operation:"review_label", ...ref, position:i});
+                    if (result.position !== i || result.relevant !== selected[i].relevant) throw Error();
+                    const cited = result.citation;
+                    source.append(el("strong", cited.source_label + " · " + cited.version + " · " + locationName(cited.location)),
+                      el("p", JSON.stringify(cited.original)));
+                  } catch {
+                    source.textContent = "标注或原件未核对，请刷新重查。";
+                  }
+                  focusSection(source);
+                });
+                fold.append(source);
+                report.append(fold);
+              }
+            } catch {
+              report.textContent = "无法复算，请检查标注版本、原件及两种方法的上下文是否各自可区分。";
+            }
+            focusSection(report);
+          });
+          audit.append(report);
+          row.append(audit);
           if (edits.length < 32) {
             const stop = el("details", "");
             stop.append(el("summary", "单独停用这组标注"), el("small",
