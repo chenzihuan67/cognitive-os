@@ -1,0 +1,76 @@
+"""Reuse one local training group while switching synthetic chat models, without injecting evidence."""
+import os
+
+from playwright.sync_api import expect, sync_playwright
+
+from cognitive_os.task_core import document_domain as docs
+from tests.test_v4_compare import MODEL, OTHER, enable_pair, lab
+from tests.test_v4_retrieval import Retrieval
+
+
+def main():
+    with lab() as env, sync_playwright() as pw:
+        enable_pair(env)
+        env.core.workflow("owner", docs.FLOW, docs.PROJECT, docs.GOAL)
+        Retrieval.accept(env, "glossary", "信息检索 又称 IR")
+        hit, = docs.search(env.core.path, "信息检索")
+        def note(**args):
+            return env.app.local_request("sourceNote", args)
+        rule = note(operation="suggest_alias", kind="interpretation", content="私有测试解释",
+                    confirmed=True, term="信息检索", alias="IR",
+                    **{k: hit[k] for k in ("task", "index", "input_hash", "artifact_digest")})
+        labels = []
+        for i, text in enumerate(("ranking query", "ranking web", "红外信号", "红外光谱")):
+            task = Retrieval.accept(env, f"sample{i}", "IR " + text)
+            record = docs.inspect(env.core.path, task)
+            labels.append(dict(task=task, index=0, artifact_digest=record["artifact_digest"], relevant=i < 2))
+        saved = note(operation="start_sample", id=rule["id"], expected=rule["entry_digest"],
+                     labels=labels, reason="词义核对", confirmed=True)
+        browser = pw.chromium.launch(executable_path=os.environ["STUDIO_CHROMIUM_EXECUTABLE"])
+        try:
+            page = browser.new_page(viewport={"width": 320, "height": 800})
+            page.set_default_timeout(7000)
+            page.goto(env.url)
+            panel = page.locator("#dialoguePanel")
+            prompt = panel.get_by_label("对话内容")
+            selection = panel.get_by_label("选择许可模型")
+            choose = panel.get_by_label("对话用词标注")
+            def click(name):
+                panel.get_by_role("button", name=name, exact=True).click()
+            panel.get_by_text("发送前用本机标注核对用词").click()
+            choose.select_option(rule["id"])
+            question = "IR ranking today"
+            prompt.fill(question)
+            before = env.core.path.read_bytes()
+            for model in (MODEL, OTHER):
+                selection.select_option(model)
+                expect(panel).not_to_contain_text("本机试算 ·")
+                click("核对输入框用词")
+                expect(panel).to_contain_text("可考虑写出全称")
+                expect(prompt).to_have_value(question)
+                expect(selection).to_have_value(model)
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            prompt.fill("IR 红外设备")
+            expect(panel).not_to_contain_text("本机试算 ·")
+            click("核对输入框用词")
+            expect(panel).to_contain_text("建议注明实际含义")
+            assert not env.calls and env.core.path.read_bytes() == before
+            note(operation="stop_feedback", id=rule["id"], expected=saved["entry_digest"],
+                 reason="撤回测试", confirmed=True)
+            click("核对输入框用词")
+            expect(panel).to_contain_text("请核对标注是否仍有效")
+            assert not env.calls
+            prompt.fill(question)
+            for name in ("登记对话轮次", "确认授权轮次", "执行本轮"):
+                click(name)
+            expect(panel.locator("[data-dialogue-state=review]")).to_have_count(1)
+            expect(choose).to_have_count(0)
+            assert len(env.calls) == 1 and env.calls[0]["model"] == OTHER + ":latest"
+            assert env.calls[0]["messages"] == [{"role": "user", "content": question}]
+        finally:
+            browser.close()
+    print("V4_PROMPT_TERMS_OK")
+
+
+if __name__ == "__main__":
+    main()

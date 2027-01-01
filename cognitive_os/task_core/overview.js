@@ -1434,6 +1434,14 @@ async function modelCenterPanel(list) {
   list.append(card);
 }
 
+function draftAdvice(note, r) {
+  const label = v => v === null ? "不确定" : v ? "相关" : "可能另有所指";
+  const hints = {expand:"可考虑写出全称「" + note.retrieval.term + "」，请核实。",
+    other_meaning:"可能另有所指，建议注明实际含义。", clarify:"证据不足或判断不一，请自行澄清。"};
+  return "近邻：" + label(r.nearest) + "。朴素贝叶斯：" + label(r.bayes) +
+    "。匹配 " + r.overlap + "/" + r.total + " 个双字特征，低于四分之一只提示澄清。" + hints[r.advice];
+}
+
 async function documentsPanel(list) {
   const card = el("article", "", "card");
   card.id = "documentPanel";
@@ -2633,11 +2641,7 @@ async function documentsPanel(list) {
             try {
               const r = await request("sourceNote", {operation:"check_draft", ...ref, draft:text});
               if (sample.value !== text) return;
-              const label = v => v === null ? "不确定" : v ? "相关" : "可能另有所指";
-              const hints = {expand:"可考虑写出全称「" + note.retrieval.term + "」，请核实。",
-                other_meaning:"可能另有所指，建议注明实际含义。", clarify:"证据不足或判断不一，请自行澄清。"};
-              advice.textContent = "近邻：" + label(r.nearest) + "。朴素贝叶斯：" + label(r.bayes) +
-                "。匹配 " + r.overlap + "/" + r.total + " 个双字特征，低于四分之一只提示澄清。" + hints[r.advice];
+              advice.textContent = draftAdvice(note, r);
             } catch {
               if (sample.value === text) advice.textContent = "请使用含别名、不含全称的新上下文，并核对标注是否仍有效。";
             }
@@ -3243,6 +3247,48 @@ async function documentsPanel(list) {
       }
     }
     card.append(row);
+  }
+  const prompt = list.querySelector("#dialoguePromptInput");
+  const saved = available.filter(n => n.retrieval && n.feedback);
+  if (prompt && !prompt.readOnly && saved.length) {
+    const review = el("details", "");
+    review.append(el("summary", "发送前用本机标注核对用词"),
+      el("small", "只在本机试算输入框的文字，最多 1000 字。不会登记轮次、发送资料、改写文字或切换模型。"));
+    const choices = {"":"请选择一组标注"};
+    for (const n of saved) choices[n.id] = n.retrieval.alias + " · " + n.retrieval.term + " · " + n.id.slice(0,8);
+    const rule = options(review, "对话用词标注", choices);
+    const result = el("small", "");
+    result.setAttribute("aria-live", "polite");
+    let serial = 0;
+    function invalidate() {
+      serial++;
+      result.textContent = "";
+    }
+    rule.onchange = invalidate;
+    prompt.addEventListener("input", invalidate);
+    list.querySelector("#dialogueModelSelect").addEventListener("change", invalidate);
+    review.addEventListener("toggle", () => { if (!review.open) invalidate(); });
+    button(review, "核对输入框用词", async () => {
+      invalidate();
+      const stamp = serial;
+      const draft = prompt.value;
+      const note = saved.find(n => n.id === rule.value);
+      if (!note || !draft.trim() || [...draft].length > 1000 || chatDraft.pending) {
+        result.textContent = "请选择标注，并填写不超过 1000 字的未登记问题。";
+        return;
+      }
+      try {
+        const trial = await request("sourceNote", {operation:"check_draft", id:note.id,
+          expected:note.entry_digest, draft});
+        if (serial !== stamp || prompt.value !== draft) return;
+        result.textContent = "本机试算 · " + draftAdvice(note, trial);
+      } catch {
+        if (serial === stamp && prompt.value === draft)
+          result.textContent = "请核对标注是否仍有效，问题需包含别名且不含全称。未发送。";
+      }
+    });
+    review.append(result);
+    prompt.parentElement.after(review);
   }
   list.append(card);
 }
