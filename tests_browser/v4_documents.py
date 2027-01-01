@@ -658,12 +658,12 @@ def main():
 
             def lose_feedback(route):
                 op = route.request.post_data_json["args"].get("operation")
-                if op in ("correct_label", "stop_feedback"):
+                if op in ("correct_label", "stop_feedback", "append_hit"):
                     writes.append(op)
                     assert route.fetch().ok
                     route.abort()
                 else:
-                    if op in ("check_correction", "check_feedback_stop"):
+                    if op in ("check_correction", "check_feedback_stop", "check_hit_append"):
                         writes.append(op)
                     route.continue_()
 
@@ -709,7 +709,10 @@ def main():
             result.get_by_text("将本处判断补入训练样本").click()
             result.get_by_label("本处补标理由").fill("新资料的排序例子")
             consent.check()
+            page.route("**/api", lose_feedback)
             click("保存本处补标")
+            expect(page.locator("#connection")).to_contain_text("已核对补标结果")
+            page.unroute("**/api", lose_feedback)
             expect(active).to_contain_text("已长期保存 6 条标注")
             expect(active).to_contain_text("新资料的排序例子")
             active.get_by_text("单独停用这组标注").click()
@@ -724,7 +727,8 @@ def main():
             click("停用已存标注")
             expect(page.locator("#connection")).to_contain_text("版标注停用，后续修订 0 次。未重发")
             page.unroute("**/api", lose_feedback)
-            assert writes == ["correct_label", "check_correction", "stop_feedback", "check_feedback_stop"]
+            assert writes == ["correct_label", "check_correction", "append_hit", "check_hit_append",
+                              "stop_feedback", "check_feedback_stop"]
             expect(active).to_contain_text("需要重新核实判断")
             page.reload()
             expect(active).to_contain_text("旧版标注 6 条，已停用")

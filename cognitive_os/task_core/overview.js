@@ -2563,6 +2563,31 @@ async function documentsPanel(list, revisions) {
   card.id = "documentPanel";
   const post = args => request("documentTask", args);
   const changeDoc = async args => { await post(args); await reload(); };
+  async function changeFeedback(note, operation, args, message, consent, lookup=args) {
+    let receipt;
+    try {
+      await request("sourceNote", {operation, ...args, confirmed:true});
+    } catch {
+      consent.checked = false;
+      const [label, checkOp] = {correct_label:["改判", "check_correction"],
+        stop_feedback:["停用", "check_feedback_stop"], label_example:["补标", "check_goal_label"],
+        start_sample:["手选标注", "check_sample_start"], append_hit:["补标", "check_hit_append"]}[operation];
+      message.textContent = label + "未确认，正在只读核对。";
+      try {
+        const check = await request("sourceNote", {...lookup, operation:checkOp});
+        if (check.read_only !== true || check.id !== note.id || check.previous !== args.expected ||
+            check.version !== (note.edits?.length ?? 0) + 2 || !Number.isInteger(check.later) || check.later < 0) throw Error();
+        const title = ["label_example", "start_sample", "append_hit"].includes(operation) ? "已核对" + label + "结果 · 第 " + check.version + " 版" :
+          "已核对第 " + check.version + " 版标注" + label;
+        receipt = title + "，后续修订 " + check.later + " 次。未重发。";
+      } catch {
+        message.textContent = label + "未确认。理由保留在本页，请核对历史后再操作。未重发。";
+        return;
+      }
+    }
+    await reload();
+    if (receipt && rows.querySelector("#documentPanel")) status.textContent = receipt;
+  }
   function input(container, name, type="text") {
     const wrapper = el("label", name);
     const field = el("input", "");
@@ -2732,17 +2757,12 @@ async function documentsPanel(list, revisions) {
             }
             truth.disabled = select.disabled = reason.disabled = agree.disabled = true;
             try {
-              await request("sourceNote", {operation:"append_hit", id:note.id, expected:note.entry_digest,
+              await changeFeedback(note, "append_hit", {id:note.id, expected:note.entry_digest,
                 task:hit.task, index:hit.index, input_hash:hit.input_hash, artifact_digest:hit.artifact_digest,
-                content_digest:citation.content_digest, relevant:mode.relevant, reason:reason.value.trim(), confirmed:true});
-            } catch {
-              agree.checked = false;
-              feedback.textContent = "补标未确认。请检查最新版本、原件和样本是否重复，不会自动重发。";
-              return;
+                content_digest:citation.content_digest, relevant:mode.relevant, reason:reason.value.trim()}, feedback, agree);
             } finally {
               truth.disabled = select.disabled = reason.disabled = agree.disabled = false;
             }
-            await reload();
           });
           form.append(feedback);
           message.append(form);
@@ -3451,16 +3471,11 @@ async function documentsPanel(list, revisions) {
       }
       reason.disabled = consent.disabled = true;
       try {
-        await request("sourceNote", {operation:"start_sample", id:note.id, expected:note.entry_digest,
-          labels, reason:reason.value.trim(), confirmed:true});
-      } catch {
-        consent.checked = false;
-        message.textContent = "保存未确认，请核对解释版本、别名命中和样本是否重复。不会自动重发。";
-        return;
+        await changeFeedback(note, "start_sample", {id:note.id, expected:note.entry_digest,
+          labels, reason:reason.value.trim()}, message, consent);
       } finally {
         reason.disabled = consent.disabled = false;
       }
-      await reload();
     });
     sampleBox.append(message);
     renderSample();
@@ -4034,30 +4049,6 @@ async function documentsPanel(list, revisions) {
                 note.retrieval.alias + " · " + note.id.slice(0, 8), () => focusSection(row));
             }
           }
-          async function changeFeedback(operation, args, message, consent, lookup=args) {
-            let receipt;
-            try {
-              await request("sourceNote", {operation, ...args, confirmed:true});
-            } catch {
-              consent.checked = false;
-              const [label, checkOp] = {correct_label:["改判", "check_correction"],
-                stop_feedback:["停用", "check_feedback_stop"], label_example:["补标", "check_goal_label"]}[operation];
-              message.textContent = label + "未确认，正在只读核对。";
-              try {
-                const check = await request("sourceNote", {...lookup, operation:checkOp});
-                if (check.read_only !== true || check.id !== note.id || check.previous !== args.expected ||
-                    check.version !== edits.length + 2 || !Number.isInteger(check.later) || check.later < 0) throw Error();
-                const title = operation === "label_example" ? "已核对补标结果 · 第 " + check.version + " 版" :
-                  "已核对第 " + check.version + " 版标注" + label;
-                receipt = title + "，后续修订 " + check.later + " 次。未重发。";
-              } catch {
-                message.textContent = label + "未确认。理由保留在本页，请核对历史后再操作。未重发。";
-                return;
-              }
-            }
-            await reload();
-            if (receipt && rows.querySelector("#documentPanel")) status.textContent = receipt;
-          }
           const reviewLabels = el("details", "");
           reviewLabels.append(el("summary", "逐条复核已存标注"),
             el("small", "只查这组已存原件。改判保留旧版、补标目标和其余标注，不会改动原件或自动更新检索。"));
@@ -4091,7 +4082,7 @@ async function documentsPanel(list, revisions) {
               }
               position.disabled = reason.disabled = consent.disabled = true;
               try {
-                await changeFeedback("correct_label", {...chosen, relevant:!result.relevant,
+                await changeFeedback(note, "correct_label", {...chosen, relevant:!result.relevant,
                   content_digest:cited.content_digest, reason:reason.value.trim()}, message, consent);
               } finally {
                 position.disabled = reason.disabled = consent.disabled = false;
@@ -4226,7 +4217,7 @@ async function documentsPanel(list, revisions) {
               }
               reason.disabled = consent.disabled = true;
               try {
-                await changeFeedback("stop_feedback", {...ref, reason:reason.value.trim()}, message, consent);
+                await changeFeedback(note, "stop_feedback", {...ref, reason:reason.value.trim()}, message, consent);
               } finally {
                 reason.disabled = consent.disabled = false;
               }
@@ -4362,7 +4353,7 @@ async function documentsPanel(list, revisions) {
                     const decision = {...ref, goal:g.id, goal_digest:g.entry_digest, task:hit.task,
                       index:hit.index, artifact_digest:hit.artifact_digest, relevant:relevance.value === "yes",
                       reason:reason.value.trim()};
-                    await changeFeedback("label_example", {...decision, ...position,
+                    await changeFeedback(note, "label_example", {...decision, ...position,
                       focus:focus.value.trim(), sample_digest:result.sample_digest}, message, consent, decision);
                   } finally {
                     target.disabled = focus.disabled = relevance.disabled = reason.disabled = consent.disabled = false;

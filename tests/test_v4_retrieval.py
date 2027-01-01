@@ -729,7 +729,16 @@ class Retrieval(unittest.TestCase):
                         dict(labels=[dict(labels[0], relevant=False), *labels[1:4]])):
                 with self.assertRaises((PermissionError, ValueError)):
                     self.post(**dict(command, **bad))
+            lookup = dict(operation="check_sample_start", labels=labels[:4], reason=command["reason"], **ref)
+            with self.assertRaises(PermissionError):
+                self.post(**lookup)
             saved = self.post(**command)
+            self.assertEqual(self.post(**lookup), dict(id=rule["id"], previous=ref["expected"],
+                                                       version=2, later=0, read_only=True))
+            for altered in (labels[:4][::-1], [dict(labels[0], relevant=1), *labels[1:4]],
+                            [dict(labels[0], index=False), *labels[1:4]]):
+                with self.assertRaises((ValueError, PermissionError)):
+                    self.post(**dict(lookup, labels=altered))
             self.assertEqual(saved["feedback"]["labels"], labels[:4])
             for expected in (rule["entry_digest"], saved["entry_digest"]):
                 with self.assertRaises(PermissionError):
@@ -885,7 +894,17 @@ class Retrieval(unittest.TestCase):
                         locate(duplicate), dict(task=tmp)):
                 with self.assertRaises((ValueError, PermissionError)):
                     self.post(**dict(add, **bad))
+            lookup = dict(add, operation="check_hit_append")
+            del lookup["confirmed"]
+            with self.assertRaises(PermissionError):
+                self.post(**lookup)
             new = self.post(**add)
+            receipt = dict(id=rule["id"], previous=ref["expected"], version=3, later=0, read_only=True)
+            self.assertEqual(self.post(**lookup), receipt)
+            for bad in (dict(index=False), dict(relevant=0), dict(input_hash="0"*64),
+                        dict(content_digest="0"*64), dict(task=duplicate), dict(confirmed=True)):
+                with self.assertRaises((ValueError, PermissionError)):
+                    self.post(**dict(lookup, **bad))
             self.assertEqual(new["edits"][-1]["feedback"], saved["feedback"])
             self.assertEqual(len(new["feedback"]["labels"]), 5)
             with self.assertRaises(PermissionError):
@@ -902,6 +921,7 @@ class Retrieval(unittest.TestCase):
         anchor = instance_archive.build(self.config.parent, package)
         self.app = CoreWorkspace(restore(self.root, package, anchor, "copy").path)
         self.assertEqual(self.post(operation="reuse_alias", page=1, **ref), fresh)
+        self.assertEqual(self.post(**lookup), receipt)
         reviewed = self.post(operation="review_label", position=4, **ref)
         self.assertEqual(reviewed["citation"]["original"], "IR probe 0")
         self.assertFalse(reviewed["relevant"])

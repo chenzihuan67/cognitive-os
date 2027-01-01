@@ -56,7 +56,17 @@ def main():
                 panel.get_by_label("手选样本理由").fill("选择两个词义的独立例子")
                 consent.check()
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                page.route("**/api", lambda route: route.abort(), times=1)
                 save.click()
+                expect(panel).to_contain_text("手选标注未确认。理由保留在本页")
+                expect(consent).not_to_be_checked()
+                def lose(route):
+                    assert route.fetch().ok
+                    route.abort()
+                consent.check()
+                page.route("**/api", lose, times=1)
+                save.click()
+                expect(page.locator("#connection")).to_contain_text("已核对手选标注结果 · 第 2 版")
                 expect(panel).to_contain_text("已长期保存 4 条标注")
                 page.reload()
                 panel.get_by_text("手选原件建立标注组或另测", exact=True).click()
@@ -198,9 +208,6 @@ def main():
                 expect(panel).to_contain_text("补标未确认。理由保留在本页")
                 expect(consent).not_to_be_checked()
                 expect(panel.get_by_label("补标理由", exact=True)).to_have_value("未见上下文另作判断")
-                def lose(route):
-                    assert route.fetch().ok
-                    route.abort()
                 consent.check()
                 page.route("**/api", lose, times=1)
                 append.click()

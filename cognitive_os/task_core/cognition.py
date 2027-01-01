@@ -1135,6 +1135,12 @@ def _feedback_receipt(path, args):
     from .control import _fields
     correcting = args["operation"] == "check_correction"
     extra = ("position", "relevant", "content_digest") if correcting else ()
+    starting = args["operation"] == "check_sample_start"
+    adding = args["operation"] == "check_hit_append"
+    if starting:
+        extra = ("labels",)
+    if adding:
+        extra = ("task", "index", "artifact_digest", "relevant", "input_hash", "content_digest")
     appending = args["operation"] == "check_goal_label"
     if appending:
         extra = ("task", "index", "artifact_digest", "relevant", "goal", "goal_digest")
@@ -1150,24 +1156,36 @@ def _feedback_receipt(path, args):
             continue
         saved = edit.get("feedback")
         after = edits[version] if version < len(edits) else item
-        if (not saved or edit["reason"] != reason.strip() or after["content"] != edit["content"]
+        if ((saved is None) != starting or edit["reason"] != reason.strip() or after["content"] != edit["content"]
                 or item["status"] != "active"):
             break
-        if appending:
-            # Match the saved decision, not the volatile ranking or search window.
-            from . import owner_goals
-            if type(args["index"]) is not int or type(args["relevant"]) is not bool:
+        if starting or adding or appending:
+            # Verify the recorded outcome, independent of the search window.
+            if starting:
+                labels = args["labels"]
+            else:
+                if type(args["index"]) is not int or type(args["relevant"]) is not bool:
+                    break
+                label = {k: args[k] for k in ("task", "index", "artifact_digest", "relevant")}
+                labels = [*saved["labels"], label]
+            outcome = dict(method=CELL_METHOD, labels=labels)
+            if appending:
+                outcome["goal"] = goal = dict(id=args["goal"], digest=args["goal_digest"])
+            if after.get("feedback") != outcome:
                 break
-            label = {k: args[k] for k in ("task", "index", "artifact_digest", "relevant")}
-            goal = dict(id=args["goal"], digest=args["goal_digest"])
-            labels = [*saved["labels"], label]
-            if after.get("feedback") != dict(method=CELL_METHOD, labels=labels, goal=goal):
-                break
-            history = read_entry(path, goal["id"]).get("goal_history", [])
-            if not any(step["action"] != "exit" and
-                       owner_goals._entry(goal["id"], history[:n])["entry_digest"] == goal["digest"]
-                       for n, step in enumerate(history, 1)):
-                break
+            if appending:
+                from . import owner_goals
+                history = read_entry(path, goal["id"]).get("goal_history", [])
+                if not any(step["action"] != "exit" and
+                           owner_goals._entry(goal["id"], history[:n])["entry_digest"] == goal["digest"]
+                           for n, step in enumerate(history, 1)):
+                    break
+            if adding:
+                from . import document_domain as docs
+                citation = docs.cite(path, args["task"], index=args["index"],
+                                     input_hash=args["input_hash"], artifact_digest=args["artifact_digest"])
+                if citation["content_digest"] != args["content_digest"]:
+                    break
             _rule_source(path, item)
             with inspection.readonly(path) as db:
                 hits = _frozen_hits(db, path, item, labels, method=CELL_METHOD)
@@ -1239,7 +1257,8 @@ def command(path, args):
     if op == "list":
         _fields(args)
         return {"notes": [r for r in list_entries(path) if r.get("citation")]}
-    if op in ("check_correction", "check_feedback_stop", "check_goal_label"):
+    if op in ("check_correction", "check_feedback_stop", "check_goal_label",
+              "check_sample_start", "check_hit_append"):
         return _feedback_receipt(path, args)
     if op == "find_notes":
         _fields(args, "query", optional=("kind", "page", "snapshot"))
