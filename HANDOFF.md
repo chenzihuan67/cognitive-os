@@ -2335,6 +2335,12 @@ result_compare 在同一只读快照逐版核对原件、验收记录与成果�
 
 关联原需求 11,14,33,34,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-34x / 35u · 整组与单处按同一组训练标注选法
+
+此前整组复用固定展示双字，单处可选完整词串。现逐份留出只用训练标注选法，保留双字原字段和两路预测。按任务与位置对齐，单路特征重复时不冒充预测。tests.test_v4_retrieval 18 项、tests_browser.v4_documents 与新增 v4_selection 通过，覆盖两路预测相反、单路重复、冷恢复及 320 像素。留出选法不等于独立另测，未自动改检索。
+
+关联原需求 07,11,13,14,15,33,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 05b0204db5e941a077f4a08ebcbfa18e110c3892。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续处理整组资料复用时固定双字预测与另测选择不一致的问题。
+上一笔已回读提交 4c5a23b5865dbd07467abd5abd2240b1628361b4。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续处理资料超过 20 处时已存标注无法整组复用的问题。

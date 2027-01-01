@@ -469,6 +469,20 @@ def _trial(path, item, labels, sample_digest, *, reuse=False, evaluation=None, d
     if evaluation is not None:
         result = _evaluate(path, item, hits, labels, evaluation, result)
 
+    if reuse:
+        # Keep the original bigram rows and counts for existing readers. Match
+        # by source, since one method may omit a duplicate the other can score.
+        words = _classify(item, hits, labels, whole_words=True)
+        remaining = {(r["task"], r["index"]): r for r in words["rows"]}
+        for row in result["rows"]:
+            row["predictions"] = {"bigrams": row["predicted"]}
+            peer = remaining.pop((row["task"], row["index"]), None)
+            if peer is not None:
+                row["predictions"]["words"] = peer["predicted"]
+        result.update(selected=_select_method(result, words),
+                      selection_correct=dict(bigrams=result["correct"], words=words["correct"]),
+                      words_only=[dict(r, predictions={"words": r["predicted"]}) for r in remaining.values()])
+
     if read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]:
         raise PermissionError("suggestion changed")
     return result

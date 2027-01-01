@@ -175,6 +175,14 @@ class Retrieval(unittest.TestCase):
         result = self.post(operation="reuse_alias", **ref)
         self.assertEqual({r["task"]: r["predicted"] for r in result["rows"] if not r["held_out"]},
                          {plus: True, minus: False})
+        self.assertEqual(result["selected"], "bigrams")
+        self.assertEqual(result["words_only"], [])
+        twin = self.accept("twin", "IR ranking query X")
+        extended = self.post(operation="reuse_alias", **ref)
+        extra, = extended["words_only"]
+        self.assertEqual(extra["task"], twin)
+        self.assertEqual(extra["predictions"], {"words": True})
+        result = extended
         pkg = self.root / "cold"
         anchor = instance_archive.build(self.config.parent, pkg)
         from tests.probe_v4_continuity import restore
@@ -247,6 +255,14 @@ class Retrieval(unittest.TestCase):
         self.assertEqual(predicted["selected"], "words")
         self.assertEqual(predicted["selection_correct"]["words"], 4)
         self.assertEqual(predicted["predictions"], dict(words=True, bigrams=False))
+        batch = self.post(operation="reuse_alias", **ref)
+        self.assertEqual(batch["selected"], predicted["selected"])
+        self.assertEqual(batch["selection_correct"], predicted["selection_correct"])
+        later, = [r for r in batch["rows"] if r["task"] == conflict]
+        self.assertEqual(later["predictions"], predicted["predictions"])
+        self.assertTrue(later["predictions"][batch["selected"]])
+        self.assertFalse(later["predicted"])
+        self.assertFalse(batch["automatic_application"])
         self.assertIs(predicted["predicted"], False)
         judged = self.post(**dict(query, operation="evaluate_hit", relevant=True))
         self.assertEqual(judged["selected"], predicted["selected"])

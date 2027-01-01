@@ -3699,13 +3699,20 @@ async function documentsPanel(list) {
               reused.textContent = "未能复用。请重新核查记录状态、原件及样本是否超出对照范围。";
               return;
             }
-            reused.append(el("small", "本次按已存标注计算，未更改检索。未标注结果需独立核实。"));
-            for (const r of result.rows) {
+            const method = result.selected === "words" ? "完整词串" : "双字";
+            const correct = result.selection_correct;
+            reused.append(el("small", "已存标注选出" + method + "。逐份留出 " + result.samples +
+              " 份，双字正确 " + correct.bigrams + "，完整词串正确 " + correct.words +
+              "，同分选双字。留出结果用于选法，不能代替独立另测。未更改检索。"));
+            const verdict = value => value === undefined ? "特征重复，不判断" :
+              value === null ? "不确定" : value ? "可能相关" : "可能误中";
+            for (const r of [...result.rows, ...result.words_only]) {
               const saved = selected.find(l => l.task === r.task && l.index === r.index);
               const label = saved ? (saved.relevant ? "已标相关" : "已标误中") : "未标注";
-              const verdict = r.predicted === null ? "不确定" : r.predicted ? "可能相关" : "可能误中";
+              const votes = r.predictions;
               reused.append(el("small", r.source_label + " · " + locationName(r.location) + " · " +
-                label + " · " + (r.held_out ? "留出核对" : "预测") + " · " + verdict), el("p", r.text));
+                label + " · " + (r.held_out ? "留出核对" : "预测") + " · " + verdict(votes[result.selected])),
+                el("small", "双字 · " + verdict(votes.bigrams) + "，完整词串 · " + verdict(votes.words)), el("p", r.text));
             }
           });
           row.append(reused);
