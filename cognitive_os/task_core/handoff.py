@@ -12,7 +12,7 @@ import json
 import re
 import time
 
-from . import Core, check_hash, digest, inspection
+from . import check_hash, digest, inspection
 
 SCHEMA = "cognitive-os-handoff:3"
 
@@ -88,25 +88,18 @@ def _snapshot(path, *, revision_ref, blockers, next_step):
         from .nodes import budget_entries
         budget_entries(db)
         authority = authority_digest(db)
-        from . import local
+        from . import archive, local
         current_pin = cache(local.pin)  # read at most once for this snapshot
         now = time.time()
-        rows = db.execute("SELECT * FROM tasks ORDER BY rowid").fetchall()
-        for row in rows:
+        for row in db.execute("SELECT * FROM tasks ORDER BY rowid"):
+            # A fresh package digest binds even a damaged ledger. Validate all
+            # task histories before offering any successor a resumption list.
+            decisions = archive.validate_task(db, row, owner, slots)
             spec = json.loads(row["spec"])
-            if digest(row["spec"].encode()) != row["fingerprint"]:
-                raise ValueError("damaged task fingerprint")
             state = row["state"]
-            if state not in inspection.STATES:
-                raise ValueError("invalid authority state")
-            if state == "review":
-                Core._artifact(db, row["id"], row)
             if state == "accepted":
-                art = Core._artifact(db, row["id"], row)
-                rev = db.execute(
-                    "SELECT reviewer, evidence_hash FROM reviews WHERE attempt=?",
-                    (row["current_attempt"],),
-                ).fetchone()
+                # The final accepted review binds the current artifact and owner.
+                rev = decisions[-1]
                 completed_evidence.append({
                     "task": row["id"],
                     "workflow": row["workflow"],
@@ -114,9 +107,9 @@ def _snapshot(path, *, revision_ref, blockers, next_step):
                     "fingerprint": row["fingerprint"],
                     "input_hash": spec["input_hash"],
                     "attempt": row["current_attempt"],
-                    "artifact_digest": art["digest"],
+                    "artifact_digest": rev["digest"],
                     "review_digest": rev["evidence_hash"],
-                    "reviewer": rev["reviewer"],
+                    "reviewer": owner,
                 })
             elif state not in ("failed", "cancelled"):
                 actions[_next_action(db, row, spec, now, current_pin)].append(row["id"])

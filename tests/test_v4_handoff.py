@@ -77,6 +77,29 @@ class CheckpointTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.call("verify", package=pkg)
 
+    def test_cannot_seal_missing_grant_or_dispatch_even_with_new_package_digest(self):
+        pin = digest(b"worker")
+        self.core.authorize("owner", self.task, "worker", pin, self.until)
+        for kind in ("authorized", "running"):
+            with self.subTest(kind=kind):
+                if kind == "running":
+                    ticket = self.core.claim(self.task, "worker", pin)
+                    self.core.dispatch(ticket, "worker", pin, b"source", "session")
+                    self.core.lost(ticket)
+                valid = self.call("build", revision_ref="current")
+                with self.core._transaction() as db:
+                    event = db.execute("SELECT * FROM events WHERE kind=?", (kind,)).fetchone()
+                    db.execute("DELETE FROM events WHERE kind=?", (kind,))
+                try:
+                    with self.assertRaises(ValueError):
+                        self.call("build", revision_ref="current")
+                    with self.assertRaises(ValueError):
+                        self.call("verify", package=valid)
+                finally:
+                    with self.core._transaction() as db:
+                        db.execute("INSERT INTO events VALUES(?,?,?,?,?,?)", tuple(event))
+                self.assertTrue(self.call("verify", package=valid)["verified"])
+
     def test_invalid_budget_record_cannot_be_sealed_or_verified(self):
         from .test_v4_budget import registry
         from .test_v4_nodes import Echo
