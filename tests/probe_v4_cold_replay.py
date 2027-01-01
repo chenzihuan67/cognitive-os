@@ -15,7 +15,7 @@ def growth_counts(entries):
     kinds = dict.fromkeys(cognition.KINDS, 0)
     states = dict.fromkeys(cognition.STATUSES, 0)
     feedback = dict(active_sets=0, active_labels=0, inactive_sets=0, historical_sets=0)
-    edits = changes = 0
+    edits = changes = reserved_exits = 0
     for entry in entries:
         if entry["kind"] == "owner_goal":
             for step in entry["goal_history"]:
@@ -26,6 +26,7 @@ def growth_counts(entries):
         changes += len(entry.get("status_history", []))
         history = entry.get("edits", [])
         edits += len(history)
+        reserved_exits += int(len(history) == 33)
         feedback["historical_sets"] += sum("feedback" in prior for prior in history)
         if "feedback" in entry:
             if entry["status"] == "active":
@@ -34,7 +35,7 @@ def growth_counts(entries):
             else:
                 feedback["inactive_sets"] += 1
     return dict(goal_steps=steps, kinds=kinds, states=states, edits=edits,
-                status_changes=changes, feedback=feedback)
+                status_changes=changes, feedback=feedback, reserved_exits=reserved_exits)
 
 
 def execution_counts(db):
