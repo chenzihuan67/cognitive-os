@@ -255,8 +255,8 @@ def cleanup_pending(db, *, outcomes=None):
     """Replay named Ollama cleanup requests without reading files or contacting the engine."""
     active = None
     seen = set()
-    for task, attempt, kind, receipt, node, pin, ended, origin in db.execute(
-            """SELECT e.task,e.attempt,e.kind,e.receipt_ref,a.node,a.pin,a.ended,a.task
+    for task, attempt, kind, receipt, node, pin, ended, origin, seq in db.execute(
+            """SELECT e.task,e.attempt,e.kind,e.receipt_ref,a.node,a.pin,a.ended,a.task,e.seq
                FROM events e LEFT JOIN attempts a ON a.id=e.attempt
                WHERE e.kind GLOB 'ollama_cleanup_*' ORDER BY e.seq"""):
         if (node != "local-ollama-installer" or origin != task or ended is None
@@ -265,6 +265,10 @@ def cleanup_pending(db, *, outcomes=None):
         if kind == "ollama_cleanup_requested":
             if active or attempt in seen:
                 raise ValueError("repeated cleanup request")
+            if not db.execute("""SELECT 1 FROM events WHERE task=? AND attempt=?
+                                 AND kind IN ('failed','cancelled') AND seq<?""",
+                              (task, attempt, seq)).fetchone():
+                raise ValueError("cleanup requires a prior terminal decision")
             active = (task, attempt)
             seen.add(attempt)
             if outcomes is not None:

@@ -1051,6 +1051,31 @@ class A3OllamaBridgeTests(unittest.TestCase):
                 archive.validate_task(db, row, self.core.owner, self.core.slots)
         self.assertEqual(self.state.deleted, [])
 
+    def test_cleanup_request_must_follow_terminal_stop_even_after_settlement(self):
+        from cognitive_os import instance_archive
+        args = self.stopped_target()
+        with self.assertRaises(ValueError):
+            self.bridge.delete_stopped_model(self.core, confirmed=True, **args)
+        task = args["task"]
+        with self.core._transaction() as db:
+            seq, = db.execute("SELECT seq FROM events WHERE task=? AND kind='failed'", (task,)).fetchone()
+            db.execute("UPDATE events SET seq=(SELECT max(seq)+1 FROM events) WHERE task=? AND kind='failed'",
+                       (task,))
+        requests = list(self.state.requests)
+        with self.assertRaises(ValueError):
+            self.bridge.reconcile_cleanup(self.core, confirmed_stopped=True, **args)
+        self.assertEqual(requests, self.state.requests)
+        self.assertTrue(inspection.update_unresolved(self.core.path))
+        with self.core._transaction() as db:
+            db.execute("UPDATE events SET seq=? WHERE task=? AND kind='failed'", (seq, task))
+        self.bridge.reconcile_cleanup(self.core, confirmed_stopped=True, **args)
+        self.assertEqual(self.state.deleted, [self.model])
+        with self.core._transaction() as db:
+            db.execute("UPDATE events SET seq=(SELECT max(seq)+1 FROM events) WHERE task=? AND kind='failed'",
+                       (task,))
+        with self.assertRaises(ValueError):
+            instance_archive.build(self.config.parent, self.root / "reordered-cleanup")
+
     def test_missing_delete_response_holds_restart_then_read_only_reconcile(self):
         from cognitive_os import ship_update
         args = self.stopped_target()
