@@ -1465,6 +1465,12 @@ task_core_handoff 保持仅给 revision_ref 时原样出包；提供完整 40 �
 
 关联原需求 23,32,39,40,42,44,45,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-38c / 39g / 62c · 升级后学习、撤销模型许可与分开退出
+
+python3 -B -m tests.probe_v4_continuity 通过。用 b137022 写入合成实例，V4 恢复并更换合成模型许可、修订原解释。分支目标使用原解释的 4 条标注选样并追加第 5 条，撤销全部许可后恢复核对草稿结果及摘录，目标退出不连带停用标注，随后停用标注。第 4 次恢复核对退出、旧请求拒绝和 0 许可。未推理，未证明跨生成模型训练。
+
+关联原需求 02,03,04,08,11,13,14,20,40，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 6f99da6b079df3ffdb186e2f731974baaf2edd1f。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 R16 余组，另以修复提交独立复验宿主和旧交付路径。
+上一笔已回读提交 02cfaa38664c80a22fd2ab2172404554379abe84。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 R16 与修复后独立回归核对、资料工作及资产连续性。

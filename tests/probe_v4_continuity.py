@@ -87,6 +87,75 @@ def restore(root, package, anchor, name):
     return Core(live / "instance.toml", "owner")
 
 
+def growth_after_upgrade(root, core, edited):
+    """Use the R2 rule in V4, then recheck it with no permitted engine at all."""
+    def post(operation, **kw):
+        return cognition.command(core.path, dict(operation=operation, **kw))
+
+    def ref(item):
+        return dict(id=item["id"], expected=item["entry_digest"])
+
+    def denied(args):
+        try:
+            cognition.command(core.path, args)
+        except PermissionError:
+            return
+        raise ValueError("restored a stale permission")
+
+    for i, text in enumerate(("IR ranking query", "IR ranking index", "IR infrared light"), 3):
+        accept(core, text, f"v{i}")
+    sample = post("compare_alias", **ref(edited))
+    labels = [dict(task=h["task"], index=h["index"], artifact_digest=h["artifact_digest"],
+                   relevant="ranking" in h["text"]) for h in sample["additional"]]
+    check(len(labels) == 4, "wrong training set")
+    saved = post("save_alias", **ref(edited), labels=labels, sample_digest=sample["sample_digest"],
+                 reason="owner assessment", confirmed=True)
+    parent = post("goal_create", content="Review IR", reason="check ambiguity",
+                  exit_rule="owner stops", confirmed=True)
+    branch = post("goal_branch", **ref(parent), content="Review IR counterexamples",
+                  reason="separate evidence", exit_rule="owner stops", confirmed=True)
+    post("goal_exit", **ref(parent), reason="stop original only", confirmed=True)
+    accept(core, "IR zebra", "v6")
+    select = dict(goal=branch["id"], goal_digest=branch["entry_digest"], focus="IR")
+    choice = post("next_example", **ref(saved), **select)
+    hit = choice["candidate"]
+    check(hit and hit["text"] == "IR zebra", "missing independent branch suggestion")
+    updated = post("label_example", **ref(saved), **select, sample_digest=choice["sample_digest"],
+                   **{k: hit[k] for k in ("task", "index", "artifact_digest")},
+                   relevant=False, confirmed=True, reason="unrelated")
+    draft = dict(operation="check_draft", draft="IR ranking today", **ref(updated))
+    outcome = cognition.command(core.path, draft)
+    bundle = dict(operation="note_bundle", refs=[ref(updated)], confirmed=True)
+    excerpt = cognition.command(core.path, bundle)
+    check("IR zebra" not in excerpt["payload"] and branch["id"] not in excerpt["payload"],
+          "unexpected examples in excerpt")
+    model = dialogue.permitted_models(core.path)[NEW]
+    installation.set_permission(core, model["task"], model=NEW, receipt_digest=model["receipt_digest"],
+                                allowed=False, confirmed=True)
+    goals = post("goal_list")
+    anchor = instance_archive.build(core.path.parent.parent, root / "learned")
+    core = restore(root, root / "learned", anchor, "third")
+    check(not dialogue.permitted_models(core.path), "a model was re-enabled")
+    check(post("goal_list") == goals and cognition.read_entry(core.path, updated["id"]) == updated,
+          "goal lineage or labels changed")
+    check(cognition.command(core.path, draft) == outcome and cognition.command(core.path, bundle) == excerpt,
+          "model removal changed the assessment or excerpt")
+    post("goal_exit", **ref(branch), reason="stop branch", confirmed=True)
+    denied(dict(operation="next_example", **ref(updated), **select))
+    check(cognition.command(core.path, draft) == outcome, "goal exit also stopped the labels")
+    stopped = post("stop_feedback", **ref(updated), confirmed=True, reason="retire examples")
+    anchor = instance_archive.build(core.path.parent.parent, root / "stopped")
+    core = restore(root, root / "stopped", anchor, "fourth")
+    denied(draft)
+    denied(dict(draft, **ref(stopped)))
+    denied(bundle)
+    check(len(post("goal_list")["goals"]) == 2 and
+          all(g["status"] == "retired" for g in post("goal_list")["goals"]), "reactivated goal")
+    check(not dialogue.permitted_models(core.path) and cognition.read_entry(core.path, stopped["id"]) == stopped,
+          "lost independent retirement")
+    print("R2_GROWTH_OK labels=5 goals_exited=2 engines_allowed=0 archive_cycles=4 inference=0")
+
+
 def run(root):
     old = root / "source"
     archive = subprocess.check_output(["git", "archive", "--format=tar", BASE])
@@ -128,6 +197,7 @@ def run(root):
         print("R2_TO_V4_OK sources=2 revisions=1 retracted=1 counterexamples=1 inference=0")
     else:
         raise ValueError("restored withdrawn rule")
+    growth_after_upgrade(root, again, edited)
 
 
 if __name__ == "__main__":
