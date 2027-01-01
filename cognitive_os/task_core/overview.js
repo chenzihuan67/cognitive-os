@@ -1725,6 +1725,34 @@ async function documentsPanel(list) {
     if (location.page) return "第 " + location.page + " 页";
     return location.record ? "记录 " + location.record : "行 " + location.line;
   }
+  function showUnits(parent, units, name) {
+    const append = (where, unit) => where.append(el("p", locationName(unit.location) + " · " + unit.text));
+    if (units.length <= 20) {
+      for (const unit of units) append(parent, unit);
+      return;
+    }
+    const query = input(parent, "在本次" + name + "中查找", "search");
+    query.maxLength = 128;
+    query.autocomplete = "off";
+    query.spellcheck = false;
+    const page = el("div", "", "row");
+    parent.append(el("small", "只筛选本页已读取的解析文字。按原文区分大小写，清空可返回全部。"), page);
+    function render(index=0, move=false) {
+      const hits = query.value ? units.filter(u => u.text.includes(query.value)) : units;
+      const last = Math.max(0, Math.ceil(hits.length/20)-1);
+      const title = el("strong", name + " · 第 " + (index+1) + "/" + (last+1) + " 页");
+      title.setAttribute("aria-live", "polite");
+      page.replaceChildren(title);
+      if (!hits.length) page.append(el("small", "此结果中没有匹配文字。"));
+      if (index) button(page, "上一页" + name, () => render(index-1,true));
+      if (index < last) button(page, "下一页" + name, () => render(index+1,true));
+      if (index+1 < last) button(page, "末页" + name, () => render(last,true));
+      for (const unit of hits.slice(index*20,index*20+20)) append(page, unit);
+      if (move) focusSection(title);
+    }
+    query.oninput = () => render();
+    render();
+  }
   card.append(el("strong", "资料与引用"), el("small",
     "仅限已获准的可信样本。UTF-8 的 TXT、MD、CSV，最大 256 KiB。内容只送本机，不传路径。"));
   const fields = el("div", "", "fields");
@@ -3467,7 +3495,9 @@ async function documentsPanel(list) {
         const item = await post({operation:"inspect", task});
         if (item.state !== "review" || item.artifact_digest !== doc.artifact_digest) throw Error();
         preview.replaceChildren();
-        for (const unit of item.units) preview.append(el("p", locationName(unit.location) + " · " + unit.text));
+        showUnits(preview, item.units, "解析预览");
+        if (item.units.length > 20) preview.append(el("small", "验收或拒绝针对这份资料的全部结果，请独立核对完整原件。"));
+        button(preview, "收起解析预览", () => preview.replaceChildren());
         const count = input(preview, "独立核对条数", "number");
         const decide = accept => changeDoc({operation:"review", task, attempt:item.attempt,
           artifact_digest:item.artifact_digest, accept, expected_units:accept ? value(count) : 0, confirmed:true});
@@ -3591,16 +3621,24 @@ async function documentsPanel(list) {
         if (shared) row.append(el("small", "共 " + doc.shared_input_count +
           " 个任务引用同一份原件，无法单独清场。原件和解析结果均保留。"));
         else detail.append(el("small", "将移除本次原件和解析结果，保留来源代号、版本、任务和摘要值。其他任务和既有备份不受影响。"));
+        const output = el("div", "");
+        let read = 0;
+        function hide() {
+          read++;
+          output.replaceChildren();
+        }
+        detail.ontoggle = () => { if (!detail.open) hide(); };
         if (!doc.clearance_pending) {
-          const output = el("div", "");
           button(detail, "查看本次代办结果", async () => {
+            hide();
+            const stamp = read;
             const item = await post({operation:"inspect", task});
             if (item.state !== "accepted" || item.retention !== "pure_delegation" ||
                 item.input_hash !== doc.input_hash || item.artifact_digest !== doc.artifact_digest ||
                 !Array.isArray(item.units)) throw Error();
-            output.replaceChildren();
-            for (const unit of item.units) output.append(el("p", locationName(unit.location) + " · " + unit.text));
-            button(output, "收起代办结果", () => output.replaceChildren());
+            if (stamp !== read || !detail.open) return;
+            showUnits(output, item.units, "代办结果");
+            button(output, "收起代办结果", hide);
           });
           detail.append(output);
         }
@@ -3616,6 +3654,8 @@ async function documentsPanel(list) {
               ok.checked = false;
               return;
             }
+            hide();
+            ok.checked = false;
             await changeDoc({operation:"clear_delegation", task, input_hash:doc.input_hash,
               artifact_digest:doc.artifact_digest, confirmed:true});
           });
