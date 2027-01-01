@@ -358,6 +358,57 @@ class A3OllamaBridgeTests(unittest.TestCase):
             self.bridge.infer_task(self.core, ti2, model=self.model, expected_digest=self.digest, prompt_bytes=p2)
         self.assertTrue(inspection.unresolved(self.core.path))
 
+    def test_reopened_pull_review_matches_exact_receipt_without_redownload(self):
+        task, payload = self._ready_pull("resume_review")
+        state = self.bridge.pull_task(self.core, task, model=self.model, expected_digest=self.digest,
+                                      input_bytes=payload)
+        reopened = Core(self.config, "owner")
+        args = dict(attempt=state["current_attempt"], model=self.model, expected_digest=self.digest,
+                    receipt_digest=reopened.result("owner", task)["digest"], accept=True, confirmed=True)
+        self.state.requests.clear()
+        for changes in (dict(confirmed=1), dict(accept=1), dict(attempt="other"),
+                        dict(receipt_digest="a"*64), dict(expected_digest="1"*64), dict(model="other:1b")):
+            with self.assertRaises((PermissionError, ValueError)):
+                self.bridge.review_pull(reopened, task, **{**args, **changes})
+        self.assertFalse(self.state.requests)
+        self.state.tag_digest = "0"*64
+        with self.assertRaises(UnconfirmedVersion):
+            self.bridge.review_pull(reopened, task, **args)
+        self.assertEqual(reopened.status("owner", task)["state"], "review")
+        self.state.tag_digest = self.digest
+        self.assertEqual(self.bridge.review_pull(reopened, task, **args)["state"], "accepted")
+        self.assertEqual(self.state.requests, ["/api/tags", "/api/tags"])
+        self.assertFalse(self.state.deleted)
+        with self.assertRaises(PermissionError):
+            self.bridge.review_pull(reopened, task, **args)
+
+    def test_cancellation_during_pull_review_invalidates_verdict(self):
+        task, payload = self._ready_pull("review_race")
+        state = self.bridge.pull_task(self.core, task, model=self.model, expected_digest=self.digest,
+                                      input_bytes=payload)
+        self.state.on_tags = lambda: self.core.cancel("owner", task)
+        self.state.requests.clear()
+        with self.assertRaises(ValueError):
+            self.bridge.review_pull(self.core, task, attempt=state["current_attempt"], model=self.model,
+                                    expected_digest=self.digest, receipt_digest=self.core.result(
+                                        "owner", task)["digest"], accept=True, confirmed=True)
+        self.assertEqual(self.state.requests, ["/api/tags"])
+        self.assertEqual(self.core.status("owner", task)["state"], "cancelled")
+        self.assertIsNone(self.core.attempt_record("owner", task, state["current_attempt"])["verdict"])
+
+    def test_reject_disappeared_pull_does_not_send_to_engine(self):
+        task, payload = self._ready_pull("decline")
+        state = self.bridge.pull_task(self.core, task, model=self.model, expected_digest=self.digest,
+                                      input_bytes=payload)
+        self.state.requests.clear()
+        self.state.tag_digest = "0"*64
+        result = self.bridge.review_pull(self.core, task, attempt=state["current_attempt"],
+            model=self.model, expected_digest=self.digest, receipt_digest=self.core.result("owner", task)["digest"],
+            accept=False, confirmed=True)
+        self.assertEqual(result["state"], "failed")
+        self.assertEqual(self.state.requests, [])
+        self.assertFalse(self.state.deleted)
+
 
 if __name__ == "__main__":
     unittest.main()

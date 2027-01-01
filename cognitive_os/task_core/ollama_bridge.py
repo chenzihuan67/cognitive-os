@@ -59,6 +59,11 @@ def _layer_sizes(raw, expected_digest, expected_size):
     return sizes
 
 
+def _pull_receipt(attempt, model, expected_digest):
+    return json.dumps(dict(attempt=attempt, model=model, digest=expected_digest, engine="ollama"),
+                      sort_keys=True, separators=(",", ":")).encode()
+
+
 def engine_busy(path):
     """Read-only check whether tasks.sqlite3 holds any GPU or Ollama engine lease."""
     with inspection.readonly(path) as db:
@@ -191,17 +196,38 @@ class OllamaBridge:
                 raise ValueError("pull stream ended without success")
             self._verify_model_digest(model, expected_digest)
             report("model_check")
-            receipt = json.dumps({
-                "attempt": ticket.attempt,
-                "model": model,
-                "digest": expected_digest,
-                "engine": "ollama",
-            }, sort_keys=True, separators=(",", ":")).encode()
+            receipt = _pull_receipt(ticket.attempt, model, expected_digest)
             core.completed(ticket, PULL_NODE, pin, session, ticket.attempt, receipt)
             return core.status(core.owner, task)
         except Exception:
             core.lost(ticket)
             raise
+
+    def review_pull(self, core, task, *, attempt, model, expected_digest, receipt_digest, accept, confirmed):
+        """Host-only independent recheck. A pull verdict never grants inference or deletion."""
+        if not isinstance(core, Core) or confirmed is not True or type(accept) is not bool:
+            raise PermissionError("explicit review required")
+        identifier(task)
+        identifier(attempt)
+        state = core.status(core.owner, task)
+        if state["state"] != "review" or state["current_attempt"] != attempt:
+            raise PermissionError("not the pending pull")
+        record = core.attempt_record(core.owner, task, attempt)
+        artifact = core.result(core.owner, task)
+        spec = json.dumps({"model": model, "digest": expected_digest}, sort_keys=True).encode()
+        receipt = _pull_receipt(attempt, model, expected_digest)
+        if (record["node"] != PULL_NODE or record["pin"] != pull_pin(model, expected_digest)
+                or record["input_hash"] != digest(spec) or artifact["artifact_ref"] != attempt
+                or artifact["digest"] != receipt_digest or digest(receipt) != receipt_digest):
+            raise PermissionError("wrong pull receipt")
+        if accept:
+            self._verify_model_digest(model, expected_digest)
+        evidence = digest(json.dumps(dict(task=task, attempt=attempt, receipt=receipt_digest,
+                                          model=model, expected_digest=expected_digest,
+                                          accept=accept), sort_keys=True).encode())
+        core.review(core.owner, task, attempt, receipt, criteria_ref="ollama_pull_v1",
+                    evidence_hash=evidence, accept=accept)
+        return core.status(core.owner, task)
 
     def infer_task(self, core, task, *, model, expected_digest, prompt_bytes):
         """Run pinned local Ollama /api/generate under gpu.text.v1 leases, stopping at review."""
