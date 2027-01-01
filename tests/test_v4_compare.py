@@ -53,6 +53,12 @@ class Compare(unittest.TestCase):
             env.app.dialogue_engine = None
             for bad in (a, c, pending, dict(b, role="owner"), dict(b, artifact_digest="0"*64)):
                 env.post("compare", 400, refs=[a, bad])
+            context = env.post("accepted_context", ref=c)
+            self.assertEqual(context["messages"], env.calls[2]["messages"])
+            self.assertEqual(len(context["messages"]), 3)
+            self.assertFalse(context["omitted"])
+            for bad in (pending, dict(c, context_digest="0"*64), dict(c, artifact_digest="0"*64)):
+                env.post("accepted_context", 400, ref=bad)
             result = env.post("compare", refs=[a, b])
             self.assertFalse(result["identical"])
             self.assertEqual([x["model"] for x in result["replies"]], [MODEL, OTHER])
@@ -64,4 +70,5 @@ class Compare(unittest.TestCase):
             self.assertEqual(env.post("compare", refs=[b, a])["replies"], [second, first])
             dialogue._obj_path(env.core.path, "replies", result["replies"][1]["attempt"]).write_bytes(b"bad")
             env.post("compare", 400, refs=[a, b])
+            env.post("accepted_context", 400, ref=c)
             self.assertEqual(len(env.calls), 4)

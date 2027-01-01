@@ -45,6 +45,18 @@ def main():
             page.reload()
             row = panel.locator('[data-dialogue-task="' + source["task"] + '"]')
             follow = panel.locator('[data-dialogue-task="' + child["task"] + '"]')
+            env.app.dialogue_engine = None
+            page.reload()
+            follow.get_by_role("button", name="回查已采纳轮次的输入").click()
+            context = follow.locator("[data-dialogue-preview]")
+            expect(context).to_contain_text("3 条消息")
+            expect(context).to_contain_text("与本轮回执一致，未重新发送")
+            assert context.locator("pre").all_text_contents() == [m["content"] for m in env.calls[-1]["messages"]]
+            context.get_by_role("button", name="收起上下文").click()
+            expect(context.locator("pre")).to_have_count(0)
+            assert len(env.calls) == 5
+            env.app.dialogue_engine = env.engine
+            page.reload()
             row.get_by_text("同题另选模型").click()
             assert not follow.get_by_text("同题另选模型").count()
             copy = row.get_by_role("button", name="复制原问题到新草稿")

@@ -407,24 +407,29 @@ def context_messages(path, info, *, db=None, summary=None):
     return messages
 
 
+def _accepted_context(db, path, ref):
+    from . import check_hash
+    if type(ref) is not dict or set(ref) != {"task", "artifact_digest"}:
+        raise ValueError("unexpected reference")
+    check_hash(ref["artifact_digest"])
+    item = read_turn(db, path, identifier(ref["task"]))
+    if item["state"] != "accepted" or item["artifact_digest"] != ref["artifact_digest"]:
+        raise PermissionError("stale or unaccepted reply")
+    summary = {}
+    messages = context_messages(path, item, db=db, summary=summary)
+    if digest(json.dumps(messages, sort_keys=True).encode()) != item["context_digest"]:
+        raise ValueError("unverified dialogue context")
+    return item, messages, summary
+
+
 def _compare(path, refs):
     """Compare two already accepted replies without sending either to another model."""
-    from . import check_hash
     if type(refs) is not list or len(refs) != 2 or not enabled(path):
         raise ValueError("two dialogue references required")
     pair = []
     with readonly(path) as db:
         for ref in refs:
-            if type(ref) is not dict or set(ref) != {"task", "artifact_digest"}:
-                raise ValueError("unexpected reference")
-            check_hash(ref["artifact_digest"])
-            item = read_turn(db, path, identifier(ref["task"]))
-            if item["state"] != "accepted" or item["artifact_digest"] != ref["artifact_digest"]:
-                raise PermissionError("stale or unaccepted reply")
-            messages = context_messages(path, item, db=db)
-            measured = digest(json.dumps(messages, sort_keys=True).encode())
-            if measured != item["context_digest"]:
-                raise ValueError("unverified dialogue context")
+            item, messages, _ = _accepted_context(db, path, ref)
             pair.append(item)
     a, b = pair
     if a["model"] == b["model"] or a["context_digest"] != b["context_digest"]:
@@ -448,6 +453,13 @@ def command(path, args, *, engine=None):
     if op in ("writing_list", "writing_read", "writing_save", "writing_withdraw", "writing_compare"):
         from . import writing
         return writing.command(core, args)
+    if op == "accepted_context":
+        _fields(args, "ref")
+        if not enabled(path):
+            raise PermissionError("dialogue workflow required")
+        with readonly(path) as db:
+            item, messages, summary = _accepted_context(db, path, args["ref"])
+        return dict(summary, task=item["task"], messages=messages, context_digest=item["context_digest"])
     if op == "compare":
         _fields(args, "refs")
         return _compare(path, args["refs"])

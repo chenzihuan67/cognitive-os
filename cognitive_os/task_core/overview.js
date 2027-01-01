@@ -1154,16 +1154,22 @@ async function dialoguePanel(list) {
       if (restore) button(row, "恢复提问和上轮引用", () => restoreQuestion(turn, parent));
     }
     let previewDigest;
-    if (!expired && current(turn) && ["waiting_authorization", "queued", "waiting_resource"].includes(turn.state)) {
+    const historical = turn.state === "accepted" && !!turn.context_digest;
+    if (historical || (!expired && current(turn) && ["waiting_authorization", "queued", "waiting_resource"].includes(turn.state))) {
       const preview = el("div", "");
       preview.hidden = true;
       preview.dataset.dialoguePreview = turn.task;
-      button(row, "核对本轮上下文", async () => {
-        const data = await request("dialogueTask", {operation:"preview", task:turn.task,
-          fingerprint:turn.fingerprint, revision:turn.revision});
-        previewDigest = data.context_digest;
-        preview.replaceChildren(el("small", data.model + " · " + data.messages.length +
-          " 条消息 · 正文 " + data.content_bytes + " 字节 · 预览未发送给模型"));
+      button(row, historical ? "回查已采纳轮次的输入" : "核对本轮上下文", async () => {
+        preview.hidden = true;
+        preview.replaceChildren();
+        const data = await request("dialogueTask", historical ?
+          {operation:"accepted_context", ref:{task:turn.task, artifact_digest:turn.artifact_digest}} :
+          {operation:"preview", task:turn.task, fingerprint:turn.fingerprint, revision:turn.revision});
+        if (historical && (data.task !== turn.task || data.context_digest !== turn.context_digest)) throw Error();
+        if (!historical) previewDigest = data.context_digest;
+        preview.append(el("small", turn.model + " · " + data.messages.length +
+          " 条消息 · 正文 " + data.content_bytes + " 字节 · " +
+          (historical ? "与本轮回执一致，未重新发送" : "预览未发送给模型")));
         if (data.omitted) preview.append(el("p", "已达到八轮或正文大小限制，更早的问答未包含。"));
         for (const message of data.messages) {
           preview.append(el("small", message.role === "user" ? "提问" : "回复"), el("pre", message.content));
