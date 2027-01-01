@@ -406,6 +406,24 @@ def review(core, task, *, attempt, artifact_digest, expected_units, accept, conf
     return inspect(core.path, task)
 
 
+def _check_abstract(original, note):
+    """Bound literal reuse, not semantic similarity. Index only the short owner note."""
+    import unicodedata
+
+    def compact(text):
+        return "".join(c for c in unicodedata.normalize("NFKC", text).casefold()
+                       if not c.isspace() and unicodedata.category(c) != "Cf")
+
+    source, abstract = compact(original), compact(note)
+    if source and source in abstract:
+        raise ValueError("abstract contains the full original")
+    width = 32
+    if min(len(source), len(abstract)) >= width:
+        chunks = {abstract[i:i+width] for i in range(len(abstract)-width+1)}
+        if any(source[i:i+width] in chunks for i in range(len(source)-width+1)):
+            raise ValueError("abstract contains a long original excerpt")
+
+
 def _study_record(info, note):
     if type(note) is not str or not 1 <= len(note.strip()) <= 2048:
         raise ValueError("abstract_note required")
@@ -506,9 +524,7 @@ def clear_originals(core, task, *, abstract_note, confirmed, revision=0):
                     raw = _read(item, expected)
                     if not proof and item == originals[0][0]:
                         original = json.loads(raw)["text"].removeprefix("\ufeff")
-                        compact = "".join(original.split()).casefold()
-                        if compact and compact in "".join(abstract_note.split()).casefold():
-                            raise ValueError("abstract contains the full original")
+                        _check_abstract(original, abstract_note)
             _write(marker, encoded)
             if not proof:
                 # Commit the exact owner decision before either unlink. Any

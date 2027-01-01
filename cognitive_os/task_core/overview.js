@@ -1851,7 +1851,7 @@ async function documentsPanel(list) {
       const saved = () => post({operation:"study_note", task, input_hash:doc.input_hash,
         artifact_digest:doc.artifact_digest});
       if (doc.originals_cleared) {
-        row.append(el("small", "已清场，仅保留抽象记录及核验摘要。"));
+        row.append(el("small", "本次资料已清场，保留抽象记录及核验摘要。其他任务的副本不受影响。"));
         const retained = el("p", "");
         button(row, "查看保留的经验", async () => {
           retained.textContent = "";
@@ -1866,7 +1866,7 @@ async function documentsPanel(list) {
         note.setAttribute("aria-label", "保留的抽象经验");
         note.placeholder = "保留的抽象经验";
         note.maxLength = 2048;
-        row.append(el("small", "请用自己的话总结，避免照抄。清场只移除本次资料的原件和解析全文，不影响外部文件或已有备份。"), note);
+        row.append(el("small", "请用自己的话总结。规范化后含完整原文或连续 32 个相同字符的摘要无法提交。只移除本次原件和解析全文，不影响其他任务、外部文件或已有备份。"), note);
         const consent = input(row, "确认移除本次原件和解析全文", "checkbox");
         note.oninput = () => { consent.checked = false; };
         let recovered;
@@ -1902,7 +1902,7 @@ async function documentsPanel(list) {
             await changeDoc({operation:"clear_originals", task, revision:doc.clearance_revision, abstract_note:text, confirmed:true});
           } catch {
             consent.checked = false;
-            status.textContent = "清场未确认。请检查摘要是否包含完整原文，刷新核对状态后再继续。";
+            status.textContent = "清场未确认。请检查摘要是否包含完整原文或连续 32 字的摘录，刷新核对状态后再继续。";
           }
         });
       }

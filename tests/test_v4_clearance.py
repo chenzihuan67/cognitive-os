@@ -124,6 +124,33 @@ class Clearance(unittest.TestCase):
         self.assertEqual(len(docs.search(self.core.path, "3245")), 1)
         self.assertTrue(self.clear(info)["originals_cleared"])
 
+    def test_partial_copy_rejected_before_marker_without_disclosing_text(self):
+        import unicodedata
+        excerpt = "Ａbcdefghijklmnopqrstuvwxyz012345"
+        self.assertEqual(len(excerpt), 32)
+        self.args["content_bytes"] = ("前言" + excerpt + "余文").encode()
+        info = self.create()
+        copied = "记录：" + " \u200b".join(unicodedata.normalize("NFKC", excerpt).upper())
+        with self.assertRaisesRegex(ValueError, "excerpt") as failure:
+            docs.clear_originals(self.core, info["task"], abstract_note=copied, confirmed=True)
+        self.assertNotIn("ABC", str(failure.exception))
+        self.assertFalse(docs._obj_path(self.core.path, "abstracts", info["task"]).exists())
+        self.assertTrue(self.clear(info)["originals_cleared"])
+
+    def test_identical_source_independent_clearance_and_cold_copy(self):
+        first, second = self.create(), self.create("b")
+        self.assertNotEqual(first["input_hash"], second["input_hash"])
+        self.clear(first)
+        self.assertEqual(len(docs.search(self.core.path, "3245")), 1)
+        self.assertFalse(docs.inspect(self.core.path, second["task"])["originals_cleared"])
+        self.clear(second)
+        self.assertFalse(docs.search(self.core.path, "3245"))
+        package = self.root / "cleared"
+        instance_archive.build(self.config.parent, package)
+        for f in package.rglob("*"):
+            if f.is_file():
+                self.assertNotIn(self.args["content_bytes"], f.read_bytes())
+
     def test_uncommitted_discard_fences_old_clear_and_preserves_sources(self):
         info = self.create()
         with patch.object(docs, "event", side_effect=OSError("interruption")), self.assertRaises(OSError):
