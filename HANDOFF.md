@@ -1447,6 +1447,12 @@ task_core_handoff 保持仅给 revision_ref 时原样出包；提供完整 40 �
 
 关联原需求 03,07,08,11,13,14,17，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-39f / 45e · 目标分支与补标双向回查
+
+按目标修订链的摘要定位分支来源和补标时的实际版本，支持从已退出目标返回独立分支或仍有效的标注记录。只定位当前快照，不重新授权。Chromium tests_browser.v4_goals、tests_browser.v4_documents 与 411 项 JS 通过，覆盖父目标恢复后分支、退出后仍可定位第 3 版、补标后退出回看第 1 版和单独停用。
+
+关联原需求 03,04,11,14,33,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 c352878c9767fb92afb85575cd45569566080293。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 38/39 目标、经验退出与换模冷恢复，及旧功能专项补验。
+上一笔已回读提交 92dc74f66ce0787f2e1790ea279244dee122f1c0。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续旧任务、管家和宿主回归，以及模型权限换版后目标和经验冷备。

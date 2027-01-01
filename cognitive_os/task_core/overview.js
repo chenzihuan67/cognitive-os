@@ -1538,6 +1538,13 @@ async function documentsPanel(list) {
   goalsPanel.append(el("summary", "我的长期目标"), el("small",
     "仅本人手动记录，不自动派发任务或改变模型权限。修订与恢复均保留旧版；退出后只能回查。"));
   const {goals} = await request("sourceNote", {operation:"goal_list"});
+  const goalRows = new Map();
+  const goalSteps = new Map();
+  function gotoGoalStep(step) {
+    goalsPanel.open = true;
+    step.log.open = true;
+    focusSection(step.line);
+  }
   function goalEditor(item) {
     const row = el("div", "", "row");
     goalsPanel.append(row);
@@ -1547,6 +1554,7 @@ async function documentsPanel(list) {
     if (item) {
       const retired = item.status === "retired";
       row.dataset.goalState = item.status;
+      goalRows.set(item.id, row);
       row.append(el("strong", (retired ? "已退出" : "当前目标") + " · " + item.content),
         el("small", "退出条件 · " + current.exit_rule));
       const log = el("details", "");
@@ -1559,9 +1567,14 @@ async function documentsPanel(list) {
           "，两个目标独立调整和退出。"));
       }
       const actions = {create:"登记", branch:"分支", edit:"修订", restore:"恢复", exit:"退出"};
-      history.forEach((step, i) => log.append(el("p", [
-        "第 " + (i+1) + " 版", actions[step.action] + (step.restore ? "第 " + step.restore + " 版" : ""),
-        step.content, "退出条件 " + step.exit_rule, "理由 " + step.reason].join(" · "))));
+      history.forEach((step, i) => {
+        const line = el("p", [
+          "第 " + (i+1) + " 版", actions[step.action] + (step.restore ? "第 " + step.restore + " 版" : ""),
+          step.content, "退出条件 " + step.exit_rule, "理由 " + step.reason].join(" · "));
+        log.append(line);
+        const digest = history[i+1]?.previous || item.entry_digest;
+        goalSteps.set(digest, {id:item.id, version:i+1, log, line});
+      });
       row.append(log);
       if (retired) return;
     }
@@ -1614,6 +1627,16 @@ async function documentsPanel(list) {
   }
   goalEditor(null);
   goals.forEach(goalEditor);
+  for (const goal of goals) {
+    const parent = goal.goal_history[0].parent;
+    if (!parent) continue;
+    const step = goalSteps.get(parent.digest);
+    if (step?.id !== parent.id || step.version !== parent.version) continue;
+    const child = goalRows.get(goal.id);
+    button(child, "定位原目标第 " + parent.version + " 版", () => gotoGoalStep(step));
+    button(goalRows.get(parent.id), "定位分支 · " + goal.content + " · " +
+      (goal.status === "retired" ? "已退出" : "有效"), () => focusSection(child));
+  }
   card.append(goalsPanel);
   const {notes} = await request("sourceNote", {operation:"list"});
   if (notes.length) card.append(el("strong", "我的记录与来源"));
@@ -2020,6 +2043,12 @@ async function documentsPanel(list) {
             const state = !goal ? "无法核对" : goal.status === "retired" ? "已退出" :
               goal.entry_digest === note.feedback.goal.digest ? "仍有效" : "已调整";
             row.append(el("small", "上次补标所用目标" + state + "。目标变更或退出不会自动删除或停用已保存的标注。"));
+            const step = goalSteps.get(note.feedback.goal.digest);
+            if (step && step.id === note.feedback.goal.id) {
+              button(row, "定位补标目标第 " + step.version + " 版", () => gotoGoalStep(step));
+              button(goalRows.get(step.id), "定位第 " + step.version + " 版关联标注 · " +
+                note.retrieval.alias + " · " + note.id.slice(0, 8), () => focusSection(row));
+            }
           }
           if (edits.length < 32) {
             const stop = el("details", "");
