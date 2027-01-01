@@ -5294,15 +5294,20 @@ function ownerSessionPanel(list, state, project) {
   card.append(message, selection);
 }
 
+const installStages = {downloading:"下载中", verifying:"校验中", manifest_check:"检查清单",
+  engine_verifying:"引擎核验中", download_complete:"下载结束，等待核验",
+  model_check:"检查模型", authorizing:"核对授权"};
+
 function timeline(item, task) {
   const box = el("details", "");
   box.append(el("summary", "核对任务事件"),
-    el("small", "按账本序号从新到旧，每页最多 12 条。仅显示类别、记录时间和尝试编号。"));
+    el("small", "按账本序号从新到旧，每页最多 12 条。显示类别、记录时间和尝试编号。" +
+      (task.installation ? "安装进度为当时记录，字节到齐仍需核验，不能据此判断当前可续传。" : "")));
   const output = el("div", "", "row");
   output.setAttribute("aria-live", "polite");
   const names = {...labels, submitted:"已登记", authorized:"已授权", revoked:"已撤销授权",
     not_sent:"未发出", driver_completed:"执行端交回结果", owner_verified_stop:"本人确认停止",
-    install_progress:"安装进度", project_closed:"项目结项", writing_saved:"文字成果保存",
+    parser_rejected:"解析器拒绝处理", install_progress:"安装进度", project_closed:"项目结项", writing_saved:"文字成果保存",
     writing_withdrawn:"文字成果撤回", csv_result_saved:"表格成果保存", csv_result_withdrawn:"表格成果撤回",
     study_discard:"放弃学习", study_clearance:"学习清场", delegation_clearance:"代办清场",
     refusal_clearance:"拒收清场", study_retired:"经验停用", model_permission:"模型使用许可决定",
@@ -5318,6 +5323,12 @@ function timeline(item, task) {
         const date = new Date(Number(BigInt(event.at_ns)/1000000n));
         output.append(el("p", "序号 " + event.seq + " · " + (names[event.kind] || "其他事件") +
           " · " + date.toLocaleString()));
+        const progress = event.progress;
+        if (event.kind === "install_progress" && event.attempt && progress && installStages[progress.phase]) {
+          const bytes = Number.isSafeInteger(progress.completed) && Number.isSafeInteger(progress.total)
+            ? " · " + progress.completed + " / " + progress.total + " 字节" : "";
+          output.append(el("small", "当时阶段 · " + installStages[progress.phase] + bytes));
+        }
         if (event.attempt) output.append(el("small", "尝试 " + event.attempt));
       }
       if (newer) button(output, "返回较新事件", () => load(newer.cursor, newer.parent));
@@ -5518,11 +5529,8 @@ async function reload(discard = false) {
       item.textContent = [task.project, labels[task.state] || task.state, task.id].join(" · ");
       if (task.installation) {
         const {phase, progress} = task.installation;
-        const stages = {downloading:"下载中", verifying:"校验中", manifest_check:"检查清单",
-          engine_verifying:"引擎核验中", download_complete:"下载结束，等待核验",
-          model_check:"检查模型", authorizing:"核对授权"};
         item.textContent += " · 模型安装";
-        if (stages[phase]) item.textContent += " · " + stages[phase];
+        if (installStages[phase]) item.textContent += " · " + installStages[phase];
         if (phase === progress.phase && Number.isSafeInteger(progress.completed)
             && Number.isSafeInteger(progress.total)) {
           item.textContent += " · " + progress.completed + " / " + progress.total + " 字节";
@@ -5537,7 +5545,7 @@ async function reload(discard = false) {
           const last = task.installation.last_download;
           const amount = last && Number.isSafeInteger(last.completed) && Number.isSafeInteger(last.total)
             ? last.completed + " / " + last.total + " 字节" : "未知";
-          item.append(el("small", "上次阶段 · " + (stages[progress.phase] || "未知") +
+          item.append(el("small", "上次阶段 · " + (installStages[progress.phase] || "未知") +
             "。最近下载记录 · " + amount + "。未确认停止，请先核对引擎。记录不代表可续传或已经安装。"));
         }
         const selectedPulls = data.workbench?.pull_selection?.items;

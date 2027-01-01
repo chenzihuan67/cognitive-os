@@ -191,6 +191,13 @@ def main():
             expect(unknown).to_contain_text("上次阶段 · 引擎核验中")
             expect(unknown).to_contain_text("最近下载记录 · 110 / 200 字节")
             expect(unknown).to_contain_text("记录不代表可续传或已经安装")
+            unknown.get_by_text("核对任务事件", exact=True).press("Enter")
+            unknown.get_by_role("button", name="读取最近事件").press("Enter")
+            trail = unknown.locator("div:focus")
+            expect(trail).to_contain_text("当时阶段 · 引擎核验中")
+            expect(trail).to_contain_text("当时阶段 · 下载中 · 110 / 200 字节")
+            stages = trail.inner_text()
+            assert stages.index("引擎核验中") < stages.index("110 / 200 字节")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert core.resources("owner")
         finally:
