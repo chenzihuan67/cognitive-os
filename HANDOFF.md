@@ -911,6 +911,12 @@ test_v4_pdf_text、A9、V4 来源/笔记/检索/CSV/清场、B4 和旧 file_layo
 
 关联原需求 23,24,26,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-43b · 管家两次唤醒之间的空闲开销
+
+Linux 隔离 STUDIO_CHROMIUM_EXECUTABLE=/usr/bin/chromium python3 -B -m tests_browser.v4_idle --session 通过。首项完成后三段 10 秒宿主单核占用 0.0817%、0.0242%、0.0455%，宿主写入和新增连接均为零，独立 Chromium 进程组单核占用 3.197%、0.1999%、3.0973%。账本不变，再唤醒后两项待复核。含测量扰动，未测 Windows、GPU、长期功耗或真实引擎。
+
+关联原需求 24,26,27,29,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 a43f562ea6a0c2ecb12025880a1297ef16a897a6。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 43 项宿主、已唤醒的管家和独立 Chromium 开页空闲实测。
+上一笔已回读提交 3ee9e7a5ef8befa9a4cc610de21f5e288df356bb。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 21 跨节点回执核对。
