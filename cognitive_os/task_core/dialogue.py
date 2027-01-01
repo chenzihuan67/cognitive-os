@@ -26,6 +26,7 @@ GOAL = "local_dialogue"
 CAPABILITY = "gpu.text.v1"
 NODE = "local-dialogue-driver"
 MAX_PROMPT_BYTES = 16384
+MAX_CONTEXT_BYTES = 65536
 
 
 def enabled(path):
@@ -182,6 +183,8 @@ def submit_turn(core, *, request_id, thread_id, prompt, mode, model=None, parent
         if (parent_info["generation"] != permission["generation"]
                 or parent_info["model_receipt"] != permission["receipt_digest"]):
             raise PermissionError("reference requires the original model permission")
+        if sum(len(part.encode()) for part in (parent_info["prompt"], parent_info["reply"], prompt)) > MAX_CONTEXT_BYTES:
+            raise ValueError("chosen reference exceeds context limit")
     turn_spec = json.dumps({
         "thread_id": thread_id,
         "prompt": prompt,
@@ -407,7 +410,7 @@ def history(path, thread_id=None, *, locate=None):
 def context_messages(path, info, *, db=None, summary=None):
     """Only accepted ancestors in the same thread, with a bounded byte budget."""
     messages = [{"role": "user", "content": info["prompt"]}]
-    remaining = 65536 - len(info["prompt"].encode())
+    remaining = MAX_CONTEXT_BYTES - len(info["prompt"].encode())
     parent = info["parent_task"]
     seen = {info["task"]}
     ancestors = []
@@ -432,7 +435,7 @@ def context_messages(path, info, *, db=None, summary=None):
     if summary is not None:
         # Keep source IDs outside the model messages and their digest.
         reason = None if parent is None else "turns" if len(ancestors) == 8 else "bytes"
-        summary.update(omitted=parent is not None, content_bytes=65536 - remaining,
+        summary.update(omitted=parent is not None, content_bytes=MAX_CONTEXT_BYTES - remaining,
                        ancestors=ancestors[::-1], cutoff=reason)
     return messages
 

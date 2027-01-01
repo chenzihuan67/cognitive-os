@@ -42,6 +42,32 @@ def answer(env, model, prompt="同一问题", *, accept=True, parent=None):
 
 
 class Compare(unittest.TestCase):
+    def test_direct_reference_limit_before_registration_and_exact_utf8_boundary(self):
+        with lab() as env:
+            env.app.dialogue_engine = env.engine
+            first = answer(env, MODEL, "a"*16384)
+            parent = answer(env, MODEL, "b"*16384, parent=first["task"])
+            prior = env.post("history")["turns"][-1]
+            space = 65536 - len(prior["prompt"].encode()) - len(prior["reply"].encode())
+            self.assertTrue(4 < space < 16384)
+            prompt = "c"*(space-4) + "🪴"
+            before = env.core.path.read_bytes()
+            inputs = list(env.core.path.parent.rglob("*"))
+            args = dict(request=uuid4().hex, thread_id=MODEL, deadline=env.until, mode="manual",
+                        model=MODEL, parent_task=parent["task"])
+            env.post("submit", status=400, prompt=prompt+"!", **args)
+            self.assertEqual(env.core.path.read_bytes(), before)
+            self.assertEqual(list(env.core.path.parent.rglob("*")), inputs)
+            item = env.post("submit", prompt=prompt, **args)
+            auth = env.post("authorize", task=item["task"], fingerprint=item["fingerprint"], pin=item["pin"],
+                            until=env.until, confirmed=True)
+            preview = env.post("preview", task=item["task"], fingerprint=item["fingerprint"],
+                               revision=auth["revision"])
+            self.assertEqual(preview["content_bytes"], 65536)
+            self.assertEqual(preview["ancestors"], [parent["task"]])
+            self.assertEqual(preview["cutoff"], "bytes")
+            self.assertEqual(len(env.calls), 2)
+
     def test_context_export_cutoff_regrant_and_cold_replay(self):
         from cognitive_os import instance_archive
         from tests.probe_v4_continuity import restore

@@ -153,6 +153,18 @@ def main():
             verify.last.press("Enter")
             expect(panel.locator("div:focus")).to_contain_text("未能唯一核对")
             assert len(env.calls) == 5
+            first = answer(env, MODEL, prompt="a"*16384)
+            parent = answer(env, MODEL, prompt="b"*16384, parent=first["task"])
+            page.reload()
+            row = panel.locator('[data-dialogue-task="' + parent["task"] + '"]')
+            row.get_by_role("button", name="引用追问").click()
+            expect(editor).to_be_focused()
+            editor.fill("c"*16384)
+            register.click()
+            expect(page.locator("#connection")).to_contain_text("超过 64 KiB")
+            panel.get_by_role("button", name="新对话", exact=True).click()
+            expect(editor).to_have_value("c"*16384)
+            assert len(env.calls) == 7 and len(env.post("history")["turns"]) == 10
         finally:
             browser.close()
     print("V4_TRANSFER_BROWSER_OK")

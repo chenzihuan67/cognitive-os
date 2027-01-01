@@ -1816,6 +1816,15 @@ async function dialoguePanel(list) {
         updateHint();
         return;
       }
+      const prior = parent && historyById.get(parent.task);
+      if (prior && !chatDraft.pending) {
+        const encoder = new TextEncoder();
+        const size = [prior.prompt, prior.reply, text].reduce((n, s) => n + encoder.encode(s).length, 0);
+        if (size > 65536) {
+          status.textContent = "直接引用和本轮问题超过 64 KiB，未登记。请缩短问题，或点“新对话”保留草稿并取消引用。";
+          return;
+        }
+      }
       if (!chatDraft.pending) chatDraft.pending = {
         operation: "submit", request: crypto.randomUUID().replaceAll("-", ""),
         thread_id: parent ? parent.thread_id : crypto.randomUUID().replaceAll("-", ""),

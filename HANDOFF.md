@@ -2785,6 +2785,12 @@ R30 的 v4_cleanup_history 在复查时失败，独立复现接力包也失败�
 
 关联原需求 01,02,03,08,16,18,23,24,25,28,30,37,40,43，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-06ac / 47ab · 超长直接引用在登记前拦截
+
+原接口在直接问答与新问题超过 64 KiB 时仍返回 200，留下无法预览的任务。现在同模型登记在写入前核算 UTF-8 字节，超出一字节返回 400，账本原字节及目录清单不变，同一请求缩至恰好 65536 字节可登记、预览且仅省略更早历史。窄屏可取消引用保留原稿。compare、v4_dialogue、b3_dialogue、writing 共 35 项、JS 412 项和 Chromium v4_transfer、v4_dialogue 通过。合成回环 E2，未实测模型上下文窗口。
+
+关联原需求 03,07,15,16,22,32,33,34,44，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 0cebfc7a4d04e6d40eb964f54ac644a558a7c94b。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核对连续对话的直接引用与 64 KiB 输入上限，避免登记不可执行轮次。
+上一笔已回读提交 ebf58e87dc43aad58eedf910a5a1957666fa92a0。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续核对模型依赖与实际引用边界并启动 R31 独立复验。
