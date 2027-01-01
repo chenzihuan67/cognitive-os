@@ -41,6 +41,39 @@ class NodeAdmissionTests(unittest.TestCase):
         self.core.authorize("owner", task, node, self.pin, self.until)
         return task
 
+    def test_recheck_after_commit_before_generic_driver_receives_input(self):
+        from unittest.mock import patch
+        for durable in (False, True):
+            with self.subTest(durable=durable):
+                reg = NodeRegistry(budget_core=self.core if durable else None)
+                reg.register_principal(Principal("offline", "local"))
+                reg.register_node(NodeRegistration("a", "offline", ("cpu.digest.v1",), "local", self.pin))
+                driver = Echo(reg, "a")
+                task = self.ready("committed" if durable else "transient")
+                operation = "_start_persistent" if durable else "_consume"
+                start = getattr(reg, operation)
+
+                def withdraw(*args, **kwargs):
+                    result = start(*args, **kwargs)
+                    self.assertEqual(self.core.status("owner", task)["state"], "running")
+                    self.core.cancel("owner", task)
+                    return result
+
+                with patch.object(reg, operation, withdraw), patch.object(driver, "_invoke", wraps=driver._invoke) as sent:
+                    with self.assertRaises(PermissionError):
+                        driver.execute_task(self.core, task, input_bytes=b"x")
+                    sent.assert_not_called()
+                self.assertEqual(reg.quota_status("offline")["used"], 1)
+                self.assertTrue(self.core.resources("owner"))
+                current = self.core.status("owner", task)
+                self.assertEqual(current["state"], "cancel_requested")
+                with self.core._transaction(False) as db:
+                    session, = db.execute("SELECT session_ref FROM attempts WHERE id=?",
+                                          (current["current_attempt"],)).fetchone()
+                self.core.confirm_stopped("owner", task, current["current_attempt"], session=session,
+                                          evidence_hash=digest(b"offline echo never invoked"), verified_stopped=True)
+                self.assertFalse(self.core.resources("owner"))
+
     def test_process_exit_before_driver_io_rolls_back_claim_and_session(self):
         import subprocess
         import sys

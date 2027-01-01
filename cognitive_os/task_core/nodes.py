@@ -383,6 +383,10 @@ class NodeDriver:
         raise NotImplementedError
 
     def _controlled(self, core, ticket, session, input_bytes):
+        # The host transaction is already committed. Do not give the driver
+        # input if the owner revoked permission while the ticket was returned.
+        if not core.dispatch_current(ticket, self.node_id, self.registration.pin):
+            raise PermissionError("dispatch no longer authorized")
         return self._invoke(ticket, session, input_bytes)
 
     def execute_task(self, core, task, *, input_bytes, capability=None,
