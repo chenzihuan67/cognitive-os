@@ -2083,6 +2083,12 @@ test_v4_png_text 在固定 OCR 环境 5 项通过，调用仓库原有三份合�
 
 关联原需求 02,07,15,20,22,23,37,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-06u / 08h · 工作台解释末句相同但上下文不同
+
+单列同问不同历史，选择两轮核对末尾连续一致条数、前一条角色、消息总数及更早输入省略提示，可定位原轮次，不排名。换选清空旧判断。node --check 与 v4_compare Chromium 通过，断开引擎后实测一条和三条消息的末句一致，键盘定位，调用数不变。
+
+关联原需求 07,15,20,22,33,34,37,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 26bfce35c85eee9abe8013c9d5083be59fc54cca。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 06/08 在工作台说明同问未能对照的原因。
+上一笔已回读提交 83619af290b02a8c04e862398fd622ce15738ca3。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 60/61 独立复核本轮对话、标注、OCR 与管家变化。

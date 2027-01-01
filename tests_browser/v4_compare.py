@@ -64,6 +64,20 @@ def main():
             assert context.locator("pre").all_text_contents() == [m["content"] for m in env.calls[-1]["messages"]]
             context.get_by_role("button", name="收起上下文").click()
             expect(context.locator("pre")).to_have_count(0)
+            panel.get_by_text("同问不同历史 · 核对输入差异").click()
+            other = panel.get_by_label("不同历史的轮次")
+            panel.get_by_label("同问原轮次").select_option(child["task"])
+            expect(other.locator("option")).to_have_count(2)
+            other.select_option(first["task"])
+            panel.get_by_role("button", name="核对同问历史").click()
+            expect(panel).to_contain_text("从末尾起连续相同 1 条消息")
+            expect(panel).to_contain_text("共 3 条 · 前一条为回复")
+            expect(panel).to_contain_text("共 1 条 · 已到输入开头")
+            panel.get_by_role("button", name="查看原轮次 " + child["task"][:8]).press("Enter")
+            expect(follow).to_be_focused()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            other.select_option(index=1)
+            expect(panel).not_to_contain_text("从末尾起连续相同")
             assert len(env.calls) == 5
             env.app.dialogue_engine = env.engine
             page.reload()

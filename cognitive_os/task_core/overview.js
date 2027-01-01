@@ -1356,6 +1356,57 @@ async function dialoguePanel(list) {
     timing.open = open;
     row.append(timing);
   }
+  const historyById = new Map((hres.turns || []).map(t => [t.task, t]));
+  const contextsByQuestion = new Map();
+  for (const t of accepted) {
+    if (!contextsByQuestion.has(t.prompt)) contextsByQuestion.set(t.prompt, new Set());
+    contextsByQuestion.get(t.prompt).add(t.context_digest);
+  }
+  const different = accepted.filter(t => contextsByQuestion.get(t.prompt).size > 1);
+  if (different.length) {
+    const history = el("details", "");
+    history.append(el("summary", "同问不同历史 · 核对输入差异"),
+      el("small", "最后一句相同，但模型看到的上下文不同。不能把回复差异归因于模型。只读核对已采纳记录，不重发问题。"));
+    const a = el("select", "");
+    const b = el("select", "");
+    a.setAttribute("aria-label", "同问原轮次");
+    b.setAttribute("aria-label", "不同历史的轮次");
+    const result = el("div", "", "row");
+    result.setAttribute("aria-live", "polite");
+    const option = t => {
+      const item = el("option", t.model + " · " + t.task.slice(0,8) + " · " + t.prompt.slice(0,24));
+      item.value = t.task;
+      return item;
+    };
+    for (const t of different) a.append(option(t));
+    a.onchange = () => {
+      const first = historyById.get(a.value);
+      result.replaceChildren();
+      b.replaceChildren(...different.filter(t => t.prompt === first.prompt &&
+        t.context_digest !== first.context_digest).map(option));
+    };
+    b.onchange = () => result.replaceChildren();
+    a.onchange();
+    history.append(a, b);
+    button(history, "核对同问历史", async () => {
+      result.replaceChildren();
+      const refs = [a, b].map(picker => ({task:picker.value, artifact_digest:historyById.get(picker.value).artifact_digest}));
+      const report = await request("dialogueTask", {operation:"different_history", refs});
+      if (a.value !== refs[0].task || b.value !== refs[1].task) return;
+      result.append(el("p", historyById.get(a.value).prompt),
+        el("strong", "从末尾起连续相同 " + report.common_tail + " 条消息，含本次提问。"));
+      for (const t of report.turns) {
+        const prior = t.preceding_role === null ? "已到输入开头" :
+          t.preceding_role === "assistant" ? "前一条为回复" : "前一条为提问";
+        result.append(el("small", t.model + " · 共 " + t.messages + " 条 · " + prior +
+          (t.omitted ? " · 更早历史未纳入" : "")));
+        button(result, "查看原轮次 " + t.task.slice(0,8), () =>
+          focusSection(card.querySelector('[data-dialogue-task="' + t.task + '"]')));
+      }
+    });
+    history.append(result);
+    card.append(history);
+  }
   const comparable = accepted.filter(t => byContext.get(t.context_digest).size > 1);
   if (comparable.length) {
     const box = el("details", "");
@@ -1412,7 +1463,6 @@ async function dialoguePanel(list) {
   }
   const editors = new Map();
   if ((hres.turns || []).some(t => t.state === "accepted")) writingLibrary(card, editors);
-  const historyById = new Map((hres.turns || []).map(t => [t.task, t]));
   const indexTurn = dialogueIndex(card, hres.turns || [], historyById);
   for (const turn of hres.turns || []) {
     const row = el("div", "", "row");
