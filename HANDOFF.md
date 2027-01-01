@@ -1287,6 +1287,12 @@ task_core_list_jobs 返回 next_cursor，保持 installs_only 筛选并传入 cu
 
 关联原需求 03,07,18,23,27,28,30,37,39,42,43,44,45,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-18b / 20b · 官方固定版本双样本回放
+
+Codex v2 单答复离线子集同时核对 full 与 notLoaded、线程轮次、根轮和客户端标识、秒与毫秒边界。拒绝摘要视图、混入其他项与倒置时间。Claude 增加独立事件编号、非负有限报价类型检查，报价不作真实账单。新用例修复前 13 个断言失败及 1 个错误，修复后 test_v4_offline_receipts、test_v4_acp、test_v4_nodes、test_v4_handoff 共 26 项通过。固定 18a 官方五份 schema 校验 12 个通知，20a 官方解析器独立读取两对消息。未启动真实客户端。
+
+关联原需求 18,23,25,30,31,42,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 91e4548aea8a5677c85e05b162a0142578e6dd42。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 18/20 离线回执的时间、身份和结束字段交叉核验。
+上一笔已回读提交 14e180a75d24810770987e89eae919269eb78d66。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 21/23 离线对读与统一任务请求核对。

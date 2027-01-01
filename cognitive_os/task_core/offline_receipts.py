@@ -1,6 +1,7 @@
 """Read-only replay of bounded text-only protocol fixtures. No execution grants."""
 import json
 import math
+import sys
 
 from . import digest, identifier
 
@@ -47,6 +48,11 @@ def receipt(protocol, revision, raw, text):
                 text_digest=digest(text.encode()), offline=True, actual_cost=None)
 
 
+def _nonnegative_int64(value):
+    require(type(value) is int and 0 <= value < 2**63)
+    return value
+
+
 def codex(raw, *, thread_id, turn_id):
     """One app-server v2 notification slice, not a complete app-server session."""
     identifier(thread_id)
@@ -76,11 +82,17 @@ def codex(raw, *, thread_id, turn_id):
                 and data.get("error") is None and type(data.get("items")) is list)
         require(set(data) <= {"id", "clientTurnId", "rootTurnId", "items", "itemsView", "error",
                               "startedAt", "completedAt", "durationMs", "status"})
-        return data["items"]
+        for key in ("startedAt", "completedAt", "durationMs"):
+            if data.get(key) is not None:
+                _nonnegative_int64(data[key])
+        for key in ("rootTurnId", "clientTurnId"):
+            require(data.get(key) is None or type(data[key]) is str)
+        require(data.get("itemsView", "full") in ("notLoaded", "full"))
+        return data
 
     def item(index, method, stamp):
         data = params(index, method)
-        require(type(data.get(stamp)) is int and data[stamp] >= 0)
+        _nonnegative_int64(data.get(stamp))
         value = data.get("item")
         require(type(value) is dict and value.get("type") == "agentMessage"
                 and value.get("questions") is None and value.get("moderation") is None)
@@ -90,7 +102,8 @@ def codex(raw, *, thread_id, turn_id):
         identifier(value.get("id"))
         return value
 
-    require(not turn(0, "turn/started", "inProgress"))
+    opened = turn(0, "turn/started", "inProgress")
+    require(not opened["items"] and opened.get("completedAt") is None and opened.get("durationMs") is None)
     start = item(1, "item/started", "startedAtMs")
     require(start.get("text") == "" and start.get("phase") in (None, "final_answer"))
     chunks = []
@@ -103,8 +116,15 @@ def codex(raw, *, thread_id, turn_id):
     require(final["id"] == start["id"] and final.get("phase") == "final_answer")
     if chunks:
         require("".join(chunks) == final.get("text"))
-    items = turn(-1, "turn/completed", "completed")
-    require(not items or items == [final])
+    closed = turn(-1, "turn/completed", "completed")
+    require(closed["items"] == ([] if closed.get("itemsView") == "notLoaded" else [final]))
+    for key in ("rootTurnId", "clientTurnId", "startedAt"):
+        require(opened.get(key) == closed.get(key))
+    # The turn clock is in whole seconds, item clocks in milliseconds.
+    if opened.get("startedAt") is not None:
+        require(opened["startedAt"] <= messages[1]["params"]["startedAtMs"] // 1000)
+    if closed.get("completedAt") is not None:
+        require(closed["completedAt"] >= messages[-2]["params"]["completedAtMs"] // 1000)
     return receipt("codex-app-server-v2", CODEX_REVISION, raw, final.get("text"))
 
 
@@ -124,7 +144,13 @@ def claude(raw, *, session_id, prompt_id, model):
                 and obj.get("user_message_uuids") == [prompt_id])
     require(answer.get("type") == "assistant" and answer.get("error") is None
             and answer.get("parent_tool_use_id") is None)
-    common = {"session_id", "user_message_uuid", "user_message_uuids", "type"}
+    common = {"session_id", "user_message_uuid", "user_message_uuids", "type", "uuid"}
+    identities = {prompt_id}
+    for obj in records:
+        if obj.get("uuid") is not None:
+            identifier(obj["uuid"])
+            require(obj["uuid"] not in identities)
+            identities.add(obj["uuid"])
     require(set(answer) <= common | {"error", "message", "parent_tool_use_id"})
     require(set(result) <= common | {"subtype", "is_error", "api_error_status", "stop_reason",
                                      "terminal_reason", "result", "deferred_tool_use", "permission_denials",
@@ -145,7 +171,9 @@ def claude(raw, *, session_id, prompt_id, model):
             and result.get("permission_denials") in (None, []) and result.get("errors") in (None, [])
             and result.get("structured_output") is None)
     for field in ("num_turns", "duration_ms", "duration_api_ms"):
-        require(type(result.get(field)) is int and result[field] >= 0)
+        _nonnegative_int64(result.get(field))
+    amount = result.get("total_cost_usd")
+    require(amount is None or (type(amount) in (float, int) and 0 <= amount <= sys.float_info.max))
     require(result["num_turns"] == 1)
     return receipt("claude-code-agent-sdk", CLAUDE_REVISION, raw, block["text"])
 

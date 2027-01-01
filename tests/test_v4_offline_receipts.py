@@ -26,6 +26,14 @@ def codex_fixture():
     ]
 
 
+def codex_full():
+    records = codex_fixture()
+    for record in (records[0], records[-1]):
+        record["params"]["turn"].update(clientTurnId="client", rootTurnId="root", itemsView="full")
+    records[-1]["params"]["turn"]["items"] = [records[-2]["params"]["item"]]
+    return records
+
+
 class Codex(unittest.TestCase):
     def read(self, raw):
         return replay.codex(raw, thread_id="thread", turn_id="turn")
@@ -38,6 +46,26 @@ class Codex(unittest.TestCase):
         self.assertTrue(result["offline"])
         self.assertIsNone(result["actual_cost"])
         self.assertEqual(self.read(encode(records[:2]+records[-2:]))["text_digest"], result["text_digest"])
+
+    def test_full_view_and_unloaded_turn_require_consistent_events(self):
+        self.assertEqual(self.read(encode(codex_full()))["text_digest"],
+                         self.read(encode(codex_fixture()))["text_digest"])
+        for index, change in ((0, dict(durationMs=0)), (0, dict(completedAt=2)),
+                              (-1, dict(itemsView="notLoaded")), (-1, dict(items=[])),
+                              (-1, dict(itemsView="unknown")), (-1, dict(clientTurnId="changed")),
+                              (-1, dict(rootTurnId=None)), (-1, dict(startedAt=2)),
+                              (-1, dict(startedAt=True)), (-1, dict(completedAt=0)),
+                              (-1, dict(durationMs=-1)), (-1, dict(durationMs=1<<63))):
+            events = codex_full()
+            events[index]["params"]["turn"].update(change)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.read(encode(events))
+        for start, end in ((999, 1900), (1001, 3000), (1001, 1<<63)):
+            events = codex_full()
+            events[1]["params"]["startedAtMs"] = start
+            events[-2]["params"]["completedAtMs"] = end
+            with self.assertRaises(ValueError):
+                self.read(encode(events))
 
     def test_wrong_identity_interruption_partial_or_unexpected_action(self):
         for index, field, value in ((0, "threadId", "other"), (2, "itemId", "wrong"),
@@ -75,6 +103,13 @@ def claude_fixture():
     ]
 
 
+def claude_identified():
+    records = claude_fixture()
+    records[0]["uuid"] = "assistant-event"
+    records[1].update(uuid="result-event", total_cost_usd=0.25)
+    return records
+
+
 class Claude(unittest.TestCase):
     def read(self, records):
         return replay.claude(encode(records), session_id="session", prompt_id=PROMPT, model="fixture")
@@ -89,6 +124,16 @@ class Claude(unittest.TestCase):
         self.assertIsNone(result["actual_cost"])
         with self.assertRaises(ValueError):
             self.read(codex_fixture())
+
+    def test_optional_event_ids_are_distinct_and_reported_cost_is_never_billing(self):
+        self.assertIsNone(self.read(claude_identified())["actual_cost"])
+        for change in (dict(uuid=PROMPT), dict(uuid="assistant-event"), dict(uuid=[]),
+                       dict(total_cost_usd=True), dict(total_cost_usd="0"), dict(total_cost_usd=-1),
+                       dict(total_cost_usd={"tool": "hidden"}), dict(duration_api_ms=1<<63)):
+            events = claude_identified()
+            events[-1].update(change)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.read(events)
 
     def test_success_subtype_cannot_mask_error_cancellation_or_other_prompt(self):
         for extra in (dict(is_error=True), dict(is_error=0), dict(api_error_status=429),

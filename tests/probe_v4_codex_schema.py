@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 from cognitive_os.task_core.offline_receipts import CODEX_REVISION
-from tests.test_v4_offline_receipts import codex_fixture
+from tests.test_v4_offline_receipts import codex_fixture, codex_full
 
 
 PINNED = {
@@ -23,7 +23,7 @@ def main(folder):
              "item/agentMessage/delta": "AgentMessageDelta", "item/completed": "ItemCompleted",
              "turn/completed": "TurnCompleted"}
     count = 0
-    for message in codex_fixture():
+    for message in codex_fixture() + codex_full():
         path = folder / (names[message["method"]] + "Notification.json")
         raw = path.read_bytes().rstrip()
         if sha256(raw).hexdigest() != PINNED[path.name]:
