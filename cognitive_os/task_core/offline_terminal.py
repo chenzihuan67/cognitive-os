@@ -35,7 +35,15 @@ def codex(event, binding):
                 and type(error.get("message")) is str and error["message"].strip()
                 and (error.get("additionalDetails") is None or type(error["additionalDetails"]) is str))
         code = error.get("codexErrorInfo")
-        if code in ("sessionBudgetExceeded", "usageLimitExceeded", "apiKeySpendLimitExceeded",
+        if type(code) is dict:
+            require(result["status"] == "failed" and len(code) == 1)
+            category, detail = next(iter(code.items()))
+            require(category in ("httpConnectionFailed", "responseStreamConnectionFailed",
+                                 "responseStreamDisconnected", "responseTooManyFailedAttempts"))
+            require(type(detail) is dict and set(detail) <= {"httpStatusCode"})
+            status = detail.get("httpStatusCode")
+            require(status is None or type(status) is int and 100 <= status <= 599)
+        elif code in ("sessionBudgetExceeded", "usageLimitExceeded", "apiKeySpendLimitExceeded",
                     "projectSpendLimitExceeded", "organizationSpendLimitExceeded", "gatewaySpendLimitExceeded"):
             category = "budget_or_usage_limit"
         elif code in ("rateLimitExceeded", "contextWindowExceeded", "unauthorized", "modelNotFound"):
@@ -67,8 +75,11 @@ def claude(event, binding):
     if api is not None:
         # The pinned SDK documents API failures even with subtype=success.
         require(type(api) is int and 400 <= api <= 599 and subtype == "success"
-                and event["is_error"] and reason in (None, "completed"))
+                and event["is_error"] and reason in (None, "completed", "api_error"))
         return CLAUDE_REVISION, "failed", "http_" + str(api)
+    if reason == "api_error":
+        require(event["is_error"] and subtype in ("success", "error_during_execution"))
+        return CLAUDE_REVISION, "failed", "api_error"
     if reason in ("aborted_streaming", "aborted_tools"):
         require(subtype in ("success", "error_during_execution"))
         return CLAUDE_REVISION, "interrupted", reason

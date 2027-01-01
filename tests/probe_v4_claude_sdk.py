@@ -31,8 +31,10 @@ assert metered.usage["input_tokens"] == 30 and summary.usage["input_tokens"] == 
 assert summary.model_usage["fixture"]["cacheReadInputTokens"] == 12
 assert summary.model_usage["fixture"]["webSearchRequests"] == 0
 assert all(isinstance(r, ResultMessage) and r.uuid == "result-event" for r in failures)
-assert [r.terminal_reason for r in failures] == ["aborted_streaming","aborted_tools","max_turns","completed"]
-assert failures[-1].api_error_status == 429 and failures[-1].is_error and failures[-1].subtype == "success"
+assert [r.terminal_reason for r in failures] == ["aborted_streaming","aborted_tools","max_turns","completed","api_error","api_error"]
+assert failures[-3].api_error_status == 429 and failures[-3].is_error and failures[-3].subtype == "success"
+assert failures[-2].api_error_status is None and failures[-2].is_error
+assert failures[-1].api_error_status == 529 and failures[-1].is_error
 assert b.terminal_reason == 'completed' and b.is_error is False
 """
 
@@ -49,7 +51,8 @@ def main(source):
         subprocess.run([sys.executable, "-I", "-B", "-S", "-c", CHECK], cwd=folder,
                        input=encode(claude_fixture() + claude_identified() + claude_metered() +
                                     [claude_terminal(r) for r in ("aborted_streaming", "aborted_tools",
-                                                                  "max_turns", "completed")]),
+                                                                  "max_turns", "completed", "api_error")] +
+                                    [dict(claude_terminal("api_error"), api_error_status=529)]),
                        timeout=10, check=True)
     print("CLAUDE_SDK_FIXTURE_OK", CLAUDE_REVISION)
 

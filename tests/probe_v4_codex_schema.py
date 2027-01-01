@@ -27,7 +27,12 @@ def main(folder):
              "turn/completed": "TurnCompleted"}
     count = 0
     for message in codex_fixture() + codex_full() + codex_metered() + [
-            codex_terminal(), codex_terminal(code="rateLimitExceeded"), codex_terminal("interrupted", None)]:
+            codex_terminal(), codex_terminal(code="rateLimitExceeded"), codex_terminal("interrupted", None),
+            codex_terminal(code={"httpConnectionFailed": {}}),
+            codex_terminal(code={"responseStreamConnectionFailed": {"httpStatusCode": 503}}),
+            codex_terminal(code={"responseStreamDisconnected": {"httpStatusCode": 200}}),
+            codex_terminal(code={"responseTooManyFailedAttempts": {"httpStatusCode": None}})]:
+
         path = folder / (names[message["method"]] + "Notification.json")
         raw = path.read_bytes().rstrip()
         if sha256(raw).hexdigest() != PINNED[path.name]:
@@ -36,6 +41,14 @@ def main(folder):
         Draft7Validator.check_schema(schema)
         validator = Draft7Validator(schema)
         validator.validate(message["params"])
+        if message["method"] == "turn/completed":
+            error = message["params"]["turn"].get("error") or {}
+            code = error.get("codexErrorInfo")
+            if isinstance(code, dict):
+                # The generic fallback accepts arbitrary objects. Pin the named branch too.
+                branch, = (b for b in schema["definitions"]["CodexErrorInfo"]["anyOf"]
+                           if b.get("required") == list(code))
+                Draft7Validator(branch).validate(code)
         if validator.is_valid({}):
             raise ValueError("schema accepted empty params")
         count += 1

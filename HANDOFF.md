@@ -1885,6 +1885,12 @@ generate 与 chat 在驻留检查返回后、实际发送正文前再次核对�
 
 关联原需求 07,15,21,23,30,34,35,36,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-18f / 20f / 21h · 断流及 API 异常的离线诊断
+
+固定 Codex v2 探针 26 条，四类连接、断流与重试耗尽对象另校验命名分支，不依赖泛型对象兜底。HTTP 200 后断流仍拒收。固定 Claude SDK 解析六条异常，含 api_error 无状态和 529。离线终态与成功回执 23 项通过，不输出错误正文、不推定投递、停机或费用，不触发重试。未接真实客户端。
+
+关联原需求 07,18,20,23,25,30,37,43，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 9dcff8e5e8837ecabcd987300edb9b281ffd92e2。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 18/20 核对离线协议终态与成功回执分界。
+上一笔已回读提交 035381c05134b7cc59f3aa780f2da54d5c9d01a8。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 19 核查 ACP 文本终态与取消边界。

@@ -28,7 +28,7 @@ def claude_terminal(reason):
     event = claude_identified()[-1]
     event.pop("total_cost_usd")
     event.update(terminal_reason=reason, stop_reason=None, result="synthetic private detail",
-                 is_error=reason in ("max_turns", "completed"))
+                 is_error=reason in ("max_turns", "completed", "api_error"))
     if reason == "completed":
         event["api_error_status"] = 429
     if reason == "max_turns":
@@ -55,6 +55,42 @@ class Terminal(unittest.TestCase):
             with self.assertRaises(ValueError):
                 replay.claude(encode([claude_identified()[0], event]), session_id="session",
                               prompt_id=PROMPT, model="fixture")
+
+    def test_api_error_with_or_without_status_does_not_accept_text(self):
+        event = claude_terminal("api_error")
+        for extra, category in (({}, "api_error"), (dict(api_error_status=529), "http_529"),
+                                (dict(subtype="error_during_execution"), "api_error")):
+            failed = dict(event, **extra)
+            report = check(claude_envelope(failed))
+            self.assertEqual((report["status"], report["category"]), ("failed", category))
+            self.assertNotIn("private", str(report))
+            self.assertFalse(report["automatic_retry"])
+            with self.assertRaises(ValueError):
+                replay.claude(encode([claude_identified()[0], failed]), session_id="session",
+                              prompt_id=PROMPT, model="fixture")
+        for bad in (dict(is_error=False), dict(subtype="error_max_turns"), dict(stop_reason="end_turn")):
+            with self.assertRaises(ValueError):
+                check(claude_envelope(dict(event, **bad)))
+
+    def test_stream_failures_do_not_accept_partial_text_or_authorize_retry(self):
+        for category in ("httpConnectionFailed", "responseStreamConnectionFailed",
+                         "responseStreamDisconnected", "responseTooManyFailedAttempts"):
+            for detail in ({}, {"httpStatusCode": None}, {"httpStatusCode": 200}, {"httpStatusCode": 503}):
+                failed = codex_terminal(code={category: detail})
+                report = check(envelope(failed))
+                self.assertEqual((report["status"], report["category"]), ("failed", category))
+                self.assertNotIn("private", str(report))
+                self.assertFalse(report["automatic_retry"])
+                self.assertFalse(report["stop_verified"])
+                with self.assertRaises(ValueError):
+                    replay.codex(encode(codex_fixture()[:-1]+[failed]), thread_id="thread", turn_id="turn")
+        for code in ({}, {"unknown": {}}, {category: None}, {category: {"extra": 1}},
+                     {category: {}, "httpConnectionFailed": {}},
+                     *({category: {"httpStatusCode": v}} for v in (True, "429", 99, 600, 200.5))):
+            with self.assertRaises(ValueError):
+                check(envelope(codex_terminal(code=code)))
+        with self.assertRaises(ValueError):
+            check(envelope(codex_terminal("interrupted", {category: {}})))
 
     def test_claude_conflicts_are_not_classified(self):
         event = claude_terminal("completed")
