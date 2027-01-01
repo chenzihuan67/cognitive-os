@@ -193,6 +193,38 @@ class Retrieval(unittest.TestCase):
             with self.assertRaises(ValueError):
                 cognition._verify_edits(dict(stopped, **change))
 
+    def test_comparison_receipt_tracks_full_replacement_across_library_growth(self):
+        rule = self.post(**self.args)
+        ref = dict(id=rule["id"], expected=rule["entry_digest"])
+        for i, text in enumerate(("ranking query", "ranking retrieval", "红外信号", "红外光谱")):
+            self.accept(f"doc{i}", "IR " + text)
+        snapshot = self.post(operation="compare_alias", **ref)
+        labels = [dict(task=h["task"], index=h["index"], artifact_digest=h["artifact_digest"],
+                       relevant="ranking" in h["text"]) for h in snapshot["additional"]]
+        checks = []
+        for n in (2, 3):
+            args = dict(labels=labels, reason="整体复核", **ref)
+            query = dict(args, operation="check_alias_labels")
+            with self.assertRaises(PermissionError):
+                self.post(**query)
+            saved = self.post(**args, operation="save_alias", sample_digest=snapshot["sample_digest"], confirmed=True)
+            expected = dict(id=rule["id"], previous=ref["expected"], version=n, later=0, read_only=True)
+            self.assertEqual(self.post(**query), expected)
+            checks.append((query, expected))
+            if n == 3:
+                with self.assertRaises(PermissionError):
+                    self.post(**dict(query, operation="check_sample_start"))
+            ref["expected"] = saved["entry_digest"]
+            labels = [dict(l, relevant=not l["relevant"]) for l in labels]
+            snapshot = self.post(operation="compare_alias", **ref)
+        self.accept("later", "IR ranking extension")
+        for query, expected in checks:
+            self.assertEqual(self.post(**query), dict(expected, later=3-expected["version"]))
+            for bad in (dict(labels=query["labels"][::-1]), dict(reason="其他"),
+                        dict(sample_digest=snapshot["sample_digest"]), dict(confirmed=True)):
+                with self.assertRaises((ValueError, PermissionError)):
+                    self.post(**dict(query, **bad))
+
     def test_frozen_labels_transfer_to_later_documents_then_exit(self):
         rule = self.post(**self.args)
         ref = dict(id=rule["id"], expected=rule["entry_digest"])

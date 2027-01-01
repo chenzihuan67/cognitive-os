@@ -533,9 +533,26 @@ def main():
             click("试算本次标注")
             click("保存本次标注")
             expect(page.locator("#connection")).to_contain_text("请填写理由并确认长期保存")
+            consent = active.get_by_label("确认长期保存标注和来源引用", exact=False)
+            consent.check()
             active.get_by_label("标注保存理由").fill("留作检索对照")
-            active.get_by_label("确认长期保存标注和来源引用", exact=False).check()
+            expect(consent).not_to_be_checked()
+            consent.check()
+            page.route("**/api", lambda route: route.abort(), times=1)
             click("保存本次标注")
+            expect(active).to_contain_text("对照标注未确认。理由保留在本页")
+            expect(consent).not_to_be_checked()
+            expect(active.get_by_label("标注保存理由")).to_have_value("留作检索对照")
+            consent.check()
+
+            def lose_comparison(route):
+                assert route.request.post_data_json["args"]["operation"] == "save_alias"
+                assert route.fetch().ok
+                route.abort()
+
+            page.route("**/api", lose_comparison, times=1)
+            click("保存本次标注")
+            expect(page.locator("#connection")).to_contain_text("已核对对照标注结果")
             expect(active).to_contain_text("已长期保存 4 条标注")
             panel.get_by_label("检索已验收资料").fill("IR 红外光谱")
             click("检索原文")

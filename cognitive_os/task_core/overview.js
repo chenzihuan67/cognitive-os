@@ -2571,13 +2571,14 @@ async function documentsPanel(list, revisions) {
       consent.checked = false;
       const [label, checkOp] = {correct_label:["改判", "check_correction"],
         stop_feedback:["停用", "check_feedback_stop"], label_example:["补标", "check_goal_label"],
+        save_alias:["对照标注", "check_alias_labels"],
         start_sample:["手选标注", "check_sample_start"], append_hit:["补标", "check_hit_append"]}[operation];
       message.textContent = label + "未确认，正在只读核对。";
       try {
         const check = await request("sourceNote", {...lookup, operation:checkOp});
         if (check.read_only !== true || check.id !== note.id || check.previous !== args.expected ||
             check.version !== (note.edits?.length ?? 0) + 2 || !Number.isInteger(check.later) || check.later < 0) throw Error();
-        const title = ["label_example", "start_sample", "append_hit"].includes(operation) ? "已核对" + label + "结果 · 第 " + check.version + " 版" :
+        const title = ["label_example", "start_sample", "append_hit", "save_alias"].includes(operation) ? "已核对" + label + "结果 · 第 " + check.version + " 版" :
           "已核对第 " + check.version + " 版标注" + label;
         receipt = title + "，后续修订 " + check.later + " 次。未重发。";
       } catch {
@@ -4518,15 +4519,26 @@ async function documentsPanel(list, revisions) {
               if (edits.length >= 32) return;
               const why = input(outcome, "标注保存理由");
               const agree = input(outcome, "确认长期保存标注和来源引用，保留旧版本", "checkbox");
+              const message = el("small", "");
+              message.setAttribute("aria-live", "polite");
+              why.oninput = () => { agree.checked = false; };
               button(outcome, "保存本次标注", async () => {
                 if (!agree.checked || !why.value.trim() || revision !== snapshot) {
                   status.textContent = "请填写理由并确认长期保存。";
                   return;
                 }
-                await request("sourceNote", {operation:"save_alias", ...ref, labels,
-                  sample_digest:data.sample_digest, reason:why.value.trim(), confirmed:true});
-                await reload();
+                const decision = {...ref, labels, reason:why.value.trim()};
+                why.disabled = agree.disabled = true;
+                for (const {control} of feedback) control.disabled = true;
+                try {
+                  await changeFeedback(note, "save_alias", {...decision, sample_digest:data.sample_digest},
+                    message, agree, decision);
+                } finally {
+                  for (const {control} of feedback) control.disabled = false;
+                  why.disabled = agree.disabled = false;
+                }
               });
+              outcome.append(message);
             });
             view.append(outcome);
           }

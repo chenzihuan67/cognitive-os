@@ -1136,8 +1136,9 @@ def _feedback_receipt(path, args):
     correcting = args["operation"] == "check_correction"
     extra = ("position", "relevant", "content_digest") if correcting else ()
     starting = args["operation"] == "check_sample_start"
+    replacing = args["operation"] == "check_alias_labels"
     adding = args["operation"] == "check_hit_append"
-    if starting:
+    if starting or replacing:
         extra = ("labels",)
     if adding:
         extra = ("task", "index", "artifact_digest", "relevant", "input_hash", "content_digest")
@@ -1156,12 +1157,12 @@ def _feedback_receipt(path, args):
             continue
         saved = edit.get("feedback")
         after = edits[version] if version < len(edits) else item
-        if ((saved is None) != starting or edit["reason"] != reason.strip() or after["content"] != edit["content"]
+        if ((not replacing and (saved is None) != starting) or edit["reason"] != reason.strip() or after["content"] != edit["content"]
                 or item["status"] != "active"):
             break
-        if starting or adding or appending:
+        if starting or replacing or adding or appending:
             # Verify the recorded outcome, independent of the search window.
-            if starting:
+            if starting or replacing:
                 labels = args["labels"]
             else:
                 if type(args["index"]) is not int or type(args["relevant"]) is not bool:
@@ -1258,7 +1259,7 @@ def command(path, args):
         _fields(args)
         return {"notes": [r for r in list_entries(path) if r.get("citation")]}
     if op in ("check_correction", "check_feedback_stop", "check_goal_label",
-              "check_sample_start", "check_hit_append"):
+              "check_sample_start", "check_hit_append", "check_alias_labels"):
         return _feedback_receipt(path, args)
     if op == "find_notes":
         _fields(args, "query", optional=("kind", "page", "snapshot"))
