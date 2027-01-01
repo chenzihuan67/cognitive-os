@@ -2,7 +2,7 @@
 import json
 import sqlite3
 
-from . import Core, RESOURCES, Request, check_hash, digest, identifier
+from . import Core, RESOURCES, Request, check_hash, digest, identifier, integer
 from .inspection import ACTIVE, STATES, verify
 
 
@@ -92,13 +92,17 @@ def validate_task(db, row, owner, slots):
     if state == "waiting_authorization":
         require(not grants and not attempts)
     require(state in ("waiting_authorization", "cancelled") or grants)
+    decisions = []
     for attempt in attempts:
         revision = attempt["revision"]
         require(1 <= revision <= len(grants))
         grant = grants[revision - 1]
         require((grant["node"], grant["pin"]) == (attempt["node"], attempt["pin"]))
         require(request.input_hash == attempt["input_hash"])
+        review = db.execute("SELECT * FROM reviews WHERE attempt=?", (attempt["id"],)).fetchone()
         active = attempt["ended"] is None
+        if review:
+            require(not active and attempt["phase"] == "review")
         require(active == (state in ACTIVE and attempt["id"] == row["current_attempt"]))
         stop = db.execute("SELECT * FROM stops WHERE attempt=?", (attempt["id"],)).fetchone()
         if active:
@@ -126,6 +130,26 @@ def validate_task(db, row, owner, slots):
             if source == "driver_completed":
                 require(attempt["phase"] == "review" and artifact and tuple(artifact) == (
                     task, attempt["node"], revision, stop["evidence_hash"]))
+                verdicts = [tuple(r) for r in db.execute(
+                    """SELECT kind,receipt_ref FROM events WHERE task=? AND attempt=?
+                       AND kind IN ('accepted','failed') ORDER BY seq""", (task, attempt["id"]))]
+                if review:
+                    verdict = review["verdict"]
+                    require(verdict in ("accepted", "failed") and review["reviewer"] == owner
+                            and review["digest"] == artifact["digest"]
+                            and verdicts == [(verdict, artifact["digest"])])
+                    check_hash(review["evidence_hash"])
+                    identifier(review["criteria_ref"])
+                    integer(review["at"])
+                    if verdict == "accepted":
+                        require(state == "accepted" and row["current_attempt"] == attempt["id"])
+                    decisions.append(dict(attempt=attempt["id"], revision=revision,
+                                          verdict=verdict, digest=review["digest"],
+                                          criteria_ref=review["criteria_ref"],
+                                          evidence_hash=review["evidence_hash"], at_ns=str(review["at"])))
+                else:
+                    require(not verdicts and row["current_attempt"] == attempt["id"]
+                            and state in ("review", "cancelled"))
             else:
                 require(attempt["phase"] in ("failed", "cancelled") and not artifact)
         leases = db.execute("SELECT resource,released FROM leases WHERE attempt=?", (attempt["id"],)).fetchall()
@@ -138,6 +162,7 @@ def validate_task(db, row, owner, slots):
             require(len(keys) == 1 and keys <= {f"cpu:{slot}" for slot in range(slots)})
     if state in ("review", "accepted"):
         Core._artifact(db, task, row)
+    return decisions
 
 
 def validate_difference(db, row, path):

@@ -979,6 +979,12 @@ R8 远端独立干净副本 ae09225 核心 247/248，唯一失败见 54b。旧�
 
 关联原需求 02,23,26,32,45，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-01b / 53b / 48b · 旧复核入口查统一历史
+
+在本机统一实例用 task-review <instance> <job_id> --unified 或任务页查看验收历史。仅返回尝试、授权版本、裁决、核对标准、时间和摘要，不回传输入或会话。未带选项的旧行为保持，禁止从旧复核文件代替独立验收。冷备及查询对照所有历史裁决和事件，覆盖拒绝后重授再验收及篡改。两组 57 与 93（有重叠）、R2 连续性、迁移7、JS 411 通过。首轮 320px 长摘要溢出，限定换行后 Chromium task_core_workbench、v4_projects、v4_catalog 通过。未迁入旧自由文本评价写入。
+
+关联原需求 02,07,08,16,23,32,33,34,40，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 f2f5fdeac5dfa8641b11629784f61ca16c710525。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 01 旧命令行复核入口与 53 冷备历史核验。
+上一笔已回读提交 686df0b28ae27bc2061fbd4181dafe49a387cb75。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 25 管家显式会话与工作台选择、停发和重开核对。

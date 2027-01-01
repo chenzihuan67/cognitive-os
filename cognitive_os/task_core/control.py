@@ -51,6 +51,17 @@ def command(path, args):
     if type(args) is not dict:
         raise ValueError("invalid command")
     op = args.get("operation")
+    if op == "review_history":
+        from .archive import validate_task
+        _fields(args, "task")
+        task = _task_id(args["task"])
+        _check_live_root(path)
+        with readonly(path) as db:
+            owner, slots = db.execute("SELECT owner,slots FROM authority").fetchone()
+            row = db.execute("SELECT * FROM tasks WHERE id=?", (task,)).fetchone()
+            if row is None:
+                raise ValueError("unknown task")
+            return dict(task=task, state=row["state"], decisions=validate_task(db, row, owner, slots))
     if op == "events":
         _fields(args, "task", optional=("limit", "cursor"))
         task = _task_id(args["task"])

@@ -533,3 +533,52 @@ class LegacyReopen(unittest.TestCase):
         for name in ("jobs.sqlite3", "studio.sqlite3", "remote-access.sqlite3"):
             self.assertFalse((state / name).exists())
             self.assertTrue((root / "preserved" / name).is_file())
+
+
+class UnifiedReviewHistory(Instance):
+    def test_review_history_agrees_across_cli_studio_and_archive_after_regrant(self):
+        import time
+        from cognitive_os import instance_archive
+        from cognitive_os.task_core import Request
+        from cognitive_os.task_core.workspace import CoreWorkspace
+
+        until = int(time.time()) + 600
+        task = self.core.submit("owner", "two", Request("work", "gpu.text.v1", "private",
+                                digest(b"private"), until, max_attempts=2))
+        pin = digest(b"worker")
+        def history():
+            return json.loads(cli(self.config, "task-review", task, "--unified"))
+        self.assertEqual(history()["decisions"], [])
+        for i, accept in enumerate((False, True)):
+            self.core.authorize("owner", task, "worker", pin, until)
+            ticket = self.core.claim(task, "worker", pin)
+            self.core.dispatch(ticket, "worker", pin, b"private", "fixture_session")
+            self.core.completed(ticket, "worker", pin, "fixture_session", ticket.attempt, b"sample")
+            self.assertEqual(len(history()["decisions"]), i)
+            self.core.review("owner", task, ticket.attempt, b"sample", criteria_ref="independent",
+                             evidence_hash=digest(str(i).encode()), accept=accept)
+        before = self.core.path.read_bytes()
+        result = history()
+        self.assertEqual([r["verdict"] for r in result["decisions"]], ["failed", "accepted"])
+        self.assertEqual([r["revision"] for r in result["decisions"]], [1, 2])
+        self.assertNotIn("private", str(result))
+        self.assertNotIn("fixture_session", str(result))
+        app = CoreWorkspace(self.core.path)
+        self.assertEqual(app.local_request("taskControl", dict(operation="review_history", task=task)), result)
+        with self.assertRaises(CalledProcessError):
+            cli(self.config, "task-review", task, "missing.json", "--unified")
+        self.assertEqual(self.core.path.read_bytes(), before)
+        self.assert_single()
+        instance_archive.build(self.config.parent, self.root / "valid")
+        with self.core._transaction() as db:
+            db.execute("UPDATE reviews SET verdict='accepted' WHERE verdict='failed'")
+        with self.assertRaises(CalledProcessError):
+            history()
+        with self.assertRaises(ValueError):
+            instance_archive.build(self.config.parent, self.root / "wrong")
+
+    def test_unified_review_never_creates_a_legacy_or_missing_authority(self):
+        config = initialize(self.root / "fresh")
+        with self.assertRaises(CalledProcessError):
+            cli(config, "task-review", self.task, "--unified")
+        self.assertFalse(list(config.parent.rglob("*.sqlite3")))

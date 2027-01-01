@@ -1707,6 +1707,27 @@ async function reload() {
       if (data.workbench && nextStepHints[task.state]) {
         item.append(el("small", nextStepHints[task.state]));
       }
+      if (task.current_attempt && (!task.owner_project || selected) && ["accepted","failed","cancelled"].includes(task.state)) {
+        const history = el("div", "", "review-history");
+        history.setAttribute("aria-live", "polite");
+        button(item, "查看验收历史", async () => {
+          history.replaceChildren();
+          try {
+            const result = await request("taskControl", {operation:"review_history", task:task.id});
+            if (result.task !== task.id || result.state !== task.state) throw Error();
+            if (!result.decisions.length) history.append(el("small", "没有独立验收记录。"));
+            for (const decision of result.decisions) {
+              history.append(el("strong", "授权第 " + decision.revision + " 版 · " +
+                (decision.verdict === "accepted" ? "验收通过" : "验收未通过")),
+                el("small", "尝试 " + decision.attempt + " · 核对标准 " + decision.criteria_ref),
+                el("small", "成果摘要 " + decision.digest), el("small", "验收证据摘要 " + decision.evidence_hash));
+            }
+          } catch {
+            history.textContent = "无法核对验收记录，请刷新任务并检查原始回执。";
+          }
+        });
+        item.append(history);
+      }
       if (enabled && task.cpu_difference === true) {
         item.dataset.state = task.state;
         item.dataset.calculation = task.id;

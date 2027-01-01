@@ -32,6 +32,7 @@ def main(argv=None):
     audit = commands.add_parser("task-review", help="record or inspect a task outcome")
     audit.add_argument("instance", type=Path)
     audit.add_argument("job_id")
+    audit.add_argument("--unified", action="store_true", help="read verified task-core decisions only")
     audit.add_argument("input", type=Path, nargs="?", help="UTF-8 JSON review; omit to read history")
     records = commands.add_parser("knowledge", help="review evidence in a private instance")
     records.add_argument("instance", type=Path)
@@ -72,6 +73,14 @@ def main(argv=None):
             else:
                 from .task_core.control import install_command as run_op
             print(json.dumps(run_op(existing(args.instance), json.loads(raw))))
+            return 0
+        if args.action == "task-review" and args.unified:
+            from .task_core.inspection import existing
+            from .task_core.control import command
+            if args.input is not None:
+                raise ValueError("统一内核复核历史只读，请使用对应领域的独立验收入口")
+            history = command(existing(args.instance), dict(operation="review_history", task=args.job_id))
+            print(json.dumps(history, ensure_ascii=True, indent=2))
             return 0
         if args.action in ("jobs", "enqueue", "work-once", "cancel", "mark-interrupted",
                             "run", "task-review", "dashboard", "hub-review"):
