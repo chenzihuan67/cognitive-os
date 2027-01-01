@@ -43,9 +43,11 @@ test("isolated Studio reads owner status only and clears stale progress after a 
   const rendered = () => ids.workspaceRows.children[0].children[0].textContent;
   assert.match(rendered(), /5 \/ 20 字节/);
   task.state = task.installation.phase = "unknown";
+  task.current_attempt = "attempt";
   await ids.overviewRefresh.click();
   assert.match(rendered(), /待核实/);
   assert.doesNotMatch(rendered(), /字节/);
+  assert.ok(!JSON.stringify(ids.workspaceRows).includes("核对本次停止证据"));
   permitted = false;
   await ids.overviewRefresh.click();
   assert.equal(ids.workspaceRows.children.length, 0);

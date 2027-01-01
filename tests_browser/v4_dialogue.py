@@ -3,7 +3,8 @@ import os
 import time
 from unittest.mock import patch
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
+from cognitive_os.task_core import digest
 
 from tests.test_v4_dialogue import lab
 
@@ -102,6 +103,41 @@ def main():
             panel.get_by_text("资源仍受保护", exact=False).wait_for()
             assert len(env.calls) == 3 and len(env.calls[-1]["messages"]) == 1
             assert len(env.core.resources("owner")) == 2
+            current, = [t for t in env.app.snapshot()["tasks"] if t["state"] == "unknown"]
+            record = env.core.attempt_record("owner", current["id"], current["current_attempt"])
+            page.get_by_role("button", name="核对本次停止证据").click()
+            session = page.get_by_label("已核实的执行会话标识")
+            evidence = page.get_by_label("外部停止证据 SHA-256")
+            consent = page.get_by_label("本人已独立核实此次执行停止")
+            send = page.get_by_role("button", name="提交停机核实")
+            session.fill("wrong")
+            # This synthetic peer emits a single response, without a background generator.
+            assert env.fault == "partial" and env.calls[-1]["messages"][-1]["content"] == "异常"
+            proof = digest(("synthetic single response ended " + record["id"]).encode())
+            evidence.fill(proof)
+            consent.check()
+            send.click()
+            expect(page.get_by_text("请核实本次执行会话", exact=False)).to_be_visible()
+            session.fill(record["session_ref"])
+            expect(consent).not_to_be_checked()
+            evidence.fill(proof + "a")
+            consent.check()
+            send.click()
+            expect(page.get_by_text("请核实本次执行会话", exact=False)).to_be_visible()
+            evidence.fill(proof)
+            expect(consent).not_to_be_checked()
+            consent.check()
+            page.once("dialog", lambda d: d.dismiss())
+            send.click()
+            assert len(env.core.resources("owner")) == 2
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            page.once("dialog", lambda d: d.accept())
+            send.click()
+            expect(panel.locator("[data-dialogue-state=unknown]")).to_have_count(0)
+            page.reload()
+            expect(panel.locator("[data-dialogue-state=failed]")).to_have_count(2)
+            assert len(env.calls) == 3 and not env.core.resources("owner")
+            assert env.core.attempt_record("owner", current["id"], record["id"])["stop_digest"] == proof
         finally:
             browser.close()
     print("V4_DIALOGUE_BROWSER_OK")

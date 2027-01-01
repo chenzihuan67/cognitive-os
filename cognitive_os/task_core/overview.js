@@ -1957,6 +1957,65 @@ function ownerSessionPanel(list, state, project) {
   card.append(message, selection);
 }
 
+function stopReview(item, task) {
+  const box = el("div", "", "row");
+  const ref = {task:task.id, attempt:task.current_attempt};
+  button(item, "核对本次停止证据", async () => {
+    box.replaceChildren();
+    let record;
+    try {
+      record = await request("taskControl", {operation:"attempt_record", ...ref});
+      if (record.id !== ref.attempt || record.task !== task.id || record.phase !== task.state ||
+          record.ended !== null || !record.session_ref || record.revision !== task.revision) throw Error();
+    } catch {
+      box.textContent = "无法核对当前尝试，请刷新。";
+      return;
+    }
+    box.append(el("strong", "仅限已独立核实停止的所有者"),
+      el("small", "尝试 " + record.id + " · 节点 " + record.node + " · 授权第 " + record.revision + " 版"),
+      el("small", "请在执行端核实本次尝试已经停止。超时、断线或进度完成均不能证明停止。请勿填写账户凭据。"));
+    function entry(label, type) {
+      const wrap = el("label", label);
+      const field = el("input", "");
+      field.type = type;
+      field.autocomplete = "off";
+      field.spellcheck = false;
+      field.setAttribute("aria-label", label);
+      wrap.append(field);
+      box.append(wrap);
+      return field;
+    }
+    const execution = entry("已核实的执行会话标识", "text");
+    const evidence = entry("外部停止证据 SHA-256", "text");
+    const consent = entry("本人已独立核实此次执行停止", "checkbox");
+    const message = el("small", "");
+    message.setAttribute("aria-live", "polite");
+    for (const field of [execution, evidence]) field.oninput = () => {
+      consent.checked = false;
+      message.textContent = "";
+    };
+    button(box, "提交停机核实", async () => {
+      const hash = evidence.value.toLowerCase();
+      if (!consent.checked || execution.value !== record.session_ref || !/^[a-f0-9]{64}$/.test(hash)) {
+        message.textContent = "请核实本次执行会话、完整证据摘要并勾选确认。";
+        return;
+      }
+      const outcome = task.revoked ? "已撤销" : "已失败";
+      if (!window.confirm("确认此次执行已停止？核实后释放本次资源并记为" + outcome + "，不会自动重试或删除。")) return;
+      try {
+        await request("taskControl", {operation:"confirm_stopped", ...ref,
+          session:execution.value, evidence_hash:hash, verified_stopped:true, confirmed:true});
+        await reload();
+      } catch {
+        box.textContent = "提交结果未确认，请先刷新并核对任务状态，不会自动重发。";
+      }
+    });
+    box.append(message);
+    button(box, "收起并清空核实信息", () => box.replaceChildren());
+  });
+  item.append(box);
+}
+
 async function reload() {
   refresh.disabled = true;
   rows.replaceChildren();
@@ -2043,6 +2102,8 @@ async function reload() {
       if (data.workbench && nextStepHints[task.state]) {
         item.append(el("small", nextStepHints[task.state]));
       }
+      if (data.read_only === false && task.current_attempt && (!task.owner_project || selected) &&
+          ["unknown", "cancel_requested"].includes(task.state)) stopReview(item, task);
       if (task.current_attempt && (!task.owner_project || selected) && ["accepted","failed","cancelled"].includes(task.state)) {
         const history = el("div", "", "review-history");
         history.setAttribute("aria-live", "polite");
