@@ -109,6 +109,59 @@ class Totals(unittest.TestCase):
         return dict(operation="result_save", task=ref["task"], previous=previous,
                     report_digest=totals["digest"], confirmed=True)
 
+    def test_compare_checked_versions(self):
+        def post(args):
+            return docs.command(self.core.path, args)
+
+        first = self.save(DATA + "same,7\nzero,0\n")
+        left = post(first)["id"]
+        data = 'id,amount\n" x ",0\n"x,y",-5\nz,0\nsame,7\nzero,0\nzero,0\n'
+        right = post(self.save(data, left))["id"]
+        other = post(self.save(data))["id"]
+        args = dict(operation="result_compare", left=left, right=right)
+        events = self.core.events("owner", first["task"])
+        with patch.object(docs, "_owner_core", side_effect=AssertionError):
+            view = post(args)
+        self.assertEqual((view["changed"], view["unchanged"], view["more"]), (5, 1, False))
+        added, removed, changed, partial, zero = view["changes"]
+        self.assertEqual((added["id"], added["before"], added["delta"]), (" x ", None, None))
+        self.assertEqual(added["after"]["known_sum"], "0")
+        self.assertIsNone(removed["after"])
+        self.assertIsNone(removed["before"]["known_sum"])
+        self.assertEqual(changed["delta"], "-9007199254741000")
+        self.assertEqual(partial["before"], dict(rows=3, missing=1, known_sum="0"))
+        self.assertIsNone(partial["delta"])
+        self.assertEqual(zero["delta"], "0")
+        self.assertEqual(self.core.events("owner", first["task"]), events)
+        for bad in (dict(page=True), dict(page=2), dict(left=right), dict(left=[]), dict(path=".")):
+            with self.assertRaises(ValueError):
+                post(dict(args, **bad))
+        with self.assertRaises(PermissionError):
+            post(dict(args, right=other))
+        post(dict(operation="result_withdraw", id=right, confirmed=True))
+        with self.assertRaises(PermissionError):
+            post(args)
+        restored = post(dict(operation="result_restore", id=left, previous=right, confirmed=True))
+        self.assertEqual(post(dict(args, right=restored["id"]))["changes"], [])
+
+    def test_compare_pages_recheck_source(self):
+        first = self.save(DATA)
+        left = docs.command(self.core.path, first)["id"]
+        second = self.save("id,amount\n" + "".join(f"a{i:02},3\n" for i in range(21)), left)
+        right = docs.command(self.core.path, second)["id"]
+        args = dict(operation="result_compare", left=left, right=right)
+        view = docs.command(self.core.path, args)
+        self.assertTrue(view["more"])
+        self.assertEqual(len(view["changes"]), 20)
+        args.update(page=2)
+        tail = docs.command(self.core.path, args)
+        self.assertFalse(tail["more"])
+        self.assertEqual([r["id"] for r in tail["changes"]], ["a20", "missing", "x,y", "z"])
+        doc = docs.inspect(self.core.path, first["task"])
+        docs._obj_path(self.core.path, "inputs", doc["input_hash"]).write_bytes(b"changed")
+        with self.assertRaises(ValueError):
+            docs.command(self.core.path, args)
+
     def test_result_race_withdrawal_and_cold_copy(self):
         from concurrent.futures import ThreadPoolExecutor
         from cognitive_os import instance_archive

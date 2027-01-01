@@ -2,7 +2,7 @@
 import json
 import sqlite3
 
-from . import check_hash, digest, document_domain as docs, event, fetch
+from . import check_hash, digest, document_domain as docs, event, fetch, integer
 from .control import _fields
 from .inspection import readonly, selecting
 
@@ -86,6 +86,42 @@ def history(db, path, *, verify=False):
             _checked(db, path, item)
         versions[ref] = item
     return versions
+
+
+def compare(db, path, left, right, page=1):
+    check_hash(left)
+    check_hash(right)
+    integer(page)
+    if left == right:
+        raise ValueError("two distinct versions required")
+    versions = history(db, path)
+    pair = [versions.get(key) for key in (left, right)]
+    if any(not v or v["withdrawn"] for v in pair) or pair[0]["series"] != pair[1]["series"]:
+        raise PermissionError("two available versions of one result required")
+
+    def groups(item):
+        rows = json.loads(_checked(db, path, item))["report"]["rows"]
+        return {r["id"]: {k: r[k] for k in ("known_sum", "rows", "missing")} for r in rows}
+
+    before, after = map(groups, pair)
+    names = before.keys() | after.keys()
+    changes = []
+    total = 0
+    start = (page - 1) * 20
+    for name in sorted(names):
+        old, new = before.get(name), after.get(name)
+        if old == new:
+            continue
+        if start <= total < start + 20:
+            delta = None
+            if old and new and not (old["missing"] or new["missing"]):
+                delta = str(int(new["known_sum"]) - int(old["known_sum"]))
+            changes.append(dict(id=name, before=old, after=new, delta=delta))
+        total += 1
+    if page > 1 and not changes:
+        raise ValueError("invalid comparison page")
+    return dict(left=left, right=right, page=page, more=start + len(changes) < total,
+                changed=total, unchanged=len(names) - total, changes=changes)
 
 
 def command(core, args):

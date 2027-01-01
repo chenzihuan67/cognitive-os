@@ -2305,6 +2305,12 @@ search_document 按任务、输入和成果摘要限制到已收录且未清场�
 
 关联原需求 02,03,07,09,14,15,16,33,34,37,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-10t / 28i · 从同一系列两份已存 CSV 重核分组变化
+
+result_compare 在同一只读快照逐版核对原件、验收记录与成果字节。按完整 ID 每页 20 组，区分新增、移除、金额未知、零和部分缺失，只对双方完整金额求十进制整数差。相同汇总不能证明明细相同。拒绝跨系列、撤回、自比与翻页时原件损坏。tests.test_v4_csv、tests.test_v4_sources、tests.test_v4_portability 共 25 项通过，含恢复版与大整数。仅隔离数据，界面待接。
+
+关联原需求 06,07,09,10,15,16,42，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 86f51ea5babb8ed958faf07ceb4736207bf73677。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 10/28 已保存 CSV 汇总不同版本之间的逐组核对，保留缺值与大整数。
+上一笔已回读提交 397f10d185891bfed86c75d982726672c50aa4c3。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续接入成果比较和窄屏翻页，复核 R26。

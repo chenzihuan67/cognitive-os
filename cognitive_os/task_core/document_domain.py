@@ -1006,6 +1006,15 @@ def command(path, args, *, trusted_pdfs=frozenset(), trusted_docx=frozenset(), t
                     or doc["input_hash"] != args["input_hash"] or doc["artifact_digest"] != args["artifact_digest"]):
                 raise PermissionError("selected document unavailable")
             return _match_page(path, args["query"], args.get("page", 1), args.get("snapshot"), doc)
+    if op == "result_compare":
+        from .results import compare
+        _fields(args, "left", "right", optional=("page",))
+        if path is None or existing(path.parent.parent / "instance.toml") != path:
+            raise PermissionError("isolated authority required")
+        with selecting(path), readonly(path) as db:
+            if not workflow_enabled(path, OWNER, FLOW, PROJECT, GOAL, db=db):
+                raise PermissionError("document workflow required")
+            return compare(db, path, args["left"], args["right"], args.get("page", 1))
     if op == "check_retirement":
         _fields(args, "task", "input_hash", "artifact_digest", "note_digest")
         task = identifier(args["task"])
