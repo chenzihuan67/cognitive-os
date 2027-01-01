@@ -75,7 +75,7 @@ def main():
             editor.fill(question)
             expect(row).not_to_contain_text("本机试算 ·")
             assert len(env.calls) == 1 and env.core.path.read_bytes() == before
-            note(operation="stop_feedback", id=rule["id"], expected=saved["entry_digest"],
+            stopped = note(operation="stop_feedback", id=rule["id"], expected=saved["entry_digest"],
                  reason="撤回测试", confirmed=True)
             click("核对输入框用词")
             expect(panel).to_contain_text("请核对标注是否仍有效")
@@ -120,6 +120,31 @@ def main():
             expect(editor).to_have_value("未保存文字")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert len(env.calls) == 2
+            active = note(operation="start_sample", id=rule["id"], expected=stopped["entry_digest"],
+                          labels=labels, reason="新建标注", confirmed=True)
+            for model in (MODEL, OTHER):
+                answer(env, model, prompt=question)
+            env.app.dialogue_engine = None
+            page.reload()
+            before = env.core.path.read_bytes()
+            panel.get_by_text("同题对照 · 已采纳回复", exact=True).click()
+            click("核对两份回执")
+            panel.get_by_text("用同一组本机标注核对两份回复", exact=True).click()
+            choice = panel.get_by_label("同题回复用词标注")
+            choice.select_option(rule["id"])
+            click("核对两份回复用词")
+            pair = panel.get_by_text("用同一组本机标注核对两份回复", exact=True).locator("..")
+            expect(pair.get_by_text("近邻：", exact=False)).to_have_count(2)
+            assert len(env.calls) == 4 and env.core.path.read_bytes() == before
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            choice.select_option("")
+            expect(pair).not_to_contain_text("近邻：")
+            choice.select_option(rule["id"])
+            note(operation="stop_feedback", id=rule["id"], expected=active["entry_digest"],
+                 reason="停止使用", confirmed=True)
+            click("核对两份回复用词")
+            expect(pair.get_by_text("未能试算", exact=False)).to_have_count(2)
+            assert len(env.calls) == 4
         finally:
             browser.close()
     print("V4_PROMPT_TERMS_OK")

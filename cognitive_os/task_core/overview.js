@@ -676,6 +676,56 @@ function termCheck(review, prompt, saved, model) {
   review.append(result);
 }
 
+function replyTermCheck(output, saved, refs) {
+  if (!saved?.length) return;
+  const review = el("details", "");
+  review.append(el("summary", "用同一组本机标注核对两份回复"),
+    el("small", "逐份核对完整回复中的别名。超过 1000 字不截断，请在文字成果里选段。只提示用词，不代表模型好坏，不重新提问。"));
+  const choices = {"":"请选择一组标注"};
+  for (const n of saved) choices[n.id] = n.retrieval.alias + " · " + n.retrieval.term + " · " + n.id.slice(0,8);
+  const rule = options(review, "同题回复用词标注", choices);
+  const result = el("div", "");
+  let serial = 0;
+  function clear() {
+    serial++;
+    result.replaceChildren();
+  }
+  rule.onchange = clear;
+  review.addEventListener("toggle", () => { if (!review.open) clear(); });
+  button(review, "核对两份回复用词", async () => {
+    clear();
+    const stamp = serial;
+    const note = saved.find(n => n.id === rule.value);
+    if (!note) {
+      result.textContent = "请先选择标注。";
+      return;
+    }
+    try {
+      const pair = await request("dialogueTask", {operation:"compare", refs});
+      for (const item of pair.replies) {
+        if (stamp !== serial || !result.isConnected) return;
+        let advice;
+        if ([...item.reply].length > 1000) {
+          advice = "超过 1000 字，未试算。";
+        } else {
+          try {
+            const trial = await request("sourceNote", {operation:"check_draft", id:note.id,
+              expected:note.entry_digest, draft:item.reply});
+            advice = draftAdvice(note, trial);
+          } catch {
+            advice = "未能试算，请核对标注是否仍有效，回复需含别名且不含全称。";
+          }
+        }
+        if (stamp === serial && result.isConnected) result.append(el("small", item.model + " · " + advice));
+      }
+    } catch {
+      if (stamp === serial) result.textContent = "两份回执未通过复核，请刷新后重试。";
+    }
+  });
+  review.append(result);
+  output.append(review);
+}
+
 function writingEditor(row, turn) {
   const panel = el("div", "", "row");
   const call = (operation, args={}) => request("dialogueTask",
@@ -1354,6 +1404,7 @@ async function dialoguePanel(list) {
           focusSection(card.querySelector('[data-dialogue-task="' + item.task + '"]')));
         output.append(block);
       }
+      replyTermCheck(output, writingTerms.get(card), refs);
       output.append(el("small", "各模型分词和加载状态可能不同。单轮读数不能判定模型优劣。"));
     });
     box.append(output);
