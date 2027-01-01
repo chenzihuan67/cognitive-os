@@ -495,6 +495,29 @@ def command(path, args):
     if op == "list":
         _fields(args)
         return {"notes": [r for r in list_entries(path) if r.get("citation")]}
+    if op == "resolve_alias":
+        from ..goal_binding import exact_aliases
+        _fields(args, "query")
+
+        def candidates():
+            rules = {n["id"]: n for n in list_entries(path, kind="interpretation", status="active")
+                     if n.get("citation") and n.get("retrieval")}
+            catalog = (dict(id=key, aliases=list(n["retrieval"].values())) for key, n in rules.items())
+            ids = exact_aliases(args["query"], catalog)
+            return [dict(id=k, expected=rules[k]["entry_digest"]) for k in ids]
+
+        with inspection.selecting(path):
+            refs = candidates()
+        if len(refs) > 20:
+            raise ValueError("too many ambiguous interpretations")
+        sources = [command(path, dict(operation="source", **ref)) for ref in refs]
+        with inspection.selecting(path):
+            if candidates() != refs:
+                raise PermissionError("alias selection changed")
+            for ref, source in zip(refs, sources):
+                note = read_entry(path, ref["id"])
+                _terms(note["retrieval"], source["original"])
+        return dict(matches=refs, candidate=refs[0] if len(refs) == 1 else None, automatic_application=False)
     if op in ("compare_notes", "recall", "note_bundle"):
         if op == "compare_notes":
             _fields(args, "left", "right")

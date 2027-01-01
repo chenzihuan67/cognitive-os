@@ -1159,6 +1159,46 @@ async function documentsPanel(list) {
   const {notes} = await request("sourceNote", {operation:"list"});
   if (notes.length) card.append(el("strong", "我的记录与来源"));
   const available = notes.filter(n => n.status === "active");
+  const noteRows = new Map();
+  if (available.some(note => note.retrieval)) {
+    const box = el("details", "");
+    box.id = "aliasDirectory";
+    box.append(el("summary", "按原词或别名找解释"), el("small",
+      "只查有效解释。整词组匹配，忽略大小写并合并空格。多个含义请自行选择，不自动扩展检索。"));
+    const term = input(box, "原词或别名");
+    term.maxLength = 256;
+    const output = el("div", "");
+    output.setAttribute("aria-live", "polite");
+    let sequence = 0;
+    term.oninput = () => { sequence++; output.replaceChildren(); };
+    button(box, "查找解释", async () => {
+      const snapshot = ++sequence;
+      output.replaceChildren();
+      try {
+        const data = await request("sourceNote", {operation:"resolve_alias", query:term.value});
+        if (sequence !== snapshot) return;
+        const matches = data.matches.map(ref => available.find(n => n.id === ref.id && n.entry_digest === ref.expected));
+        if (matches.some(n => !n)) throw Error();
+        output.append(el("small", !matches.length ? "没有完全匹配的有效解释。" :
+          data.candidate ? "找到一条有效解释。" : "匹配多条解释，请分别核对来源。"));
+        for (const n of matches) {
+          output.append(el("p", n.retrieval.term + " · " + n.retrieval.alias + " · " + n.content));
+          button(output, "定位解释 " + n.source_ref + " · " + n.citation.version, async () => {
+            await request("sourceNote", {operation:"source", id:n.id, expected:n.entry_digest});
+            if (sequence !== snapshot) return;
+            const target = noteRows.get(n.id);
+            target.tabIndex = -1;
+            target.focus();
+            target.scrollIntoView({block:"start"});
+          });
+        }
+      } catch {
+        if (sequence === snapshot) output.textContent = "无法核对，请检查用词、记录版本和来源。最多同时核对 20 条。";
+      }
+    });
+    box.append(output);
+    card.append(box);
+  }
   if (available.length) {
     const box = el("details", "");
     box.id = "selectedRecall";
@@ -1286,6 +1326,7 @@ async function documentsPanel(list) {
   for (const note of notes) {
     const row = el("div", "", "row");
     row.dataset.noteStatus = note.status;
+    noteRows.set(note.id, row);
     row.append(el("strong", noteKinds[note.kind] + " · " + noteStates[note.status]),
       el("small", note.source_ref + " · " + note.citation.version + " · " + locationName(note.citation.location)),
       el("p", note.content));

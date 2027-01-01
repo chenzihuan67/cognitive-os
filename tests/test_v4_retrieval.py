@@ -286,3 +286,31 @@ class Retrieval(unittest.TestCase):
             self.post(**cmd)
         with self.assertRaises(PermissionError):
             self.post(**cmd)
+
+    def test_alias_directory_never_guesses_or_returns_a_withdrawn_match(self):
+        from unittest.mock import patch
+        a = self.post(**self.args)
+        self.accept("light", "infrared 又称 IR")
+        hit, = docs.search(self.core.path, "infrared")
+        b = self.post(**dict(self.args, term="infrared", content="另一种意思",
+                            **{k:hit[k] for k in ("task", "input_hash", "artifact_digest", "index")}))
+
+        def find(text):
+            return self.post(operation="resolve_alias", query=text)
+        result = find("  iR ")
+        self.assertEqual([x["id"] for x in result["matches"]], [a["id"], b["id"]])
+        self.assertIsNone(result["candidate"])
+        self.assertFalse(result["automatic_application"])
+        self.assertFalse(find("IR today")["matches"])
+        self.assertEqual(find("信息检索")["candidate"]["id"], a["id"])
+        original = docs.cite
+
+        def withdraw(path, task, **kwargs):
+            if task == b["task_id"]:
+                self.post(operation="status", id=a["id"], expected=a["entry_digest"],
+                          new_status="retracted", reason="撤回", confirmed=True)
+            return original(path, task, **kwargs)
+        with patch.object(docs, "cite", withdraw), self.assertRaises(PermissionError):
+            find("IR")
+        self.assertEqual(find("ir")["candidate"]["id"], b["id"])
+        self.assertFalse(find("信息检索")["matches"])

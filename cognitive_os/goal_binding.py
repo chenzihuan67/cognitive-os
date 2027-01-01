@@ -44,10 +44,15 @@ def schema(catalog, occurrences):
     return choice_schema(validate(catalog, occurrences))
 
 
+def exact_aliases(goal, catalog):
+    """Read-only matching for already scoped task menus and cited interpretations."""
+    wanted = normalize(goal)
+    return [item["id"] for item in catalog if wanted in [normalize(a) for a in item["aliases"]]]
+
+
 def preview(goal, catalog, occurrences, model_output=None, *, structured=True):
     ids = validate(catalog, occurrences)
-    wanted = normalize(goal)
-    matches = [item["id"] for item in catalog if wanted in [normalize(a) for a in item["aliases"]]]
+    matches = exact_aliases(goal, catalog)
     deterministic = matches[0] if len(matches) == 1 else None
     choice = decode_choice(model_output, ids, structured)
     proposal = ids["ABCD".index(choice)] if choice is not None and choice in "ABCD"[:len(ids)] else None
