@@ -167,6 +167,33 @@ def codex(raw, *, thread_id, turn_id):
 CLAUDE_REVISION = "6194733ee06e0a032d1c34afaafe0363d23aeb1e"
 
 
+def _claude_usage(message, result, model):
+    # Assistant and result counters have different scopes. Do not combine them.
+    report = {}
+    required = {"input_tokens", "output_tokens"}
+    optional = {"cache_read_input_tokens", "cache_creation_input_tokens"}
+    for name, obj in (("assistant", message), ("result", result)):
+        counters = obj.get("usage")
+        if counters is not None:
+            require(type(counters) is dict and set(counters) - optional == required)
+            report[name] = {key: _nonnegative_int64(value) for key, value in counters.items()}
+    models = result.get("modelUsage")
+    if models is not None:
+        require(type(models) is dict and set(models) == {model})
+        fields = {"inputTokens", "outputTokens", "cacheReadInputTokens", "cacheCreationInputTokens",
+                  "webSearchRequests", "contextWindow", "maxOutputTokens"}
+        entry = models[model]
+        require(type(entry) is dict and set(entry) - {"canonicalModel", "provider"} == fields | {"costUSD"})
+        for key in ("canonicalModel", "provider"):
+            if key in entry:
+                identifier(entry[key])
+        cost = entry["costUSD"]
+        require(type(cost) in (float, int) and 0 <= cost <= sys.float_info.max)
+        require(entry["webSearchRequests"] == 0)
+        report["model"] = {key: _nonnegative_int64(entry[key]) for key in sorted(fields)}
+    return report
+
+
 def claude(raw, *, session_id, prompt_id, model):
     """Claude Code SDK assistant/result pair for one identified, non-merged prompt."""
     identifier(session_id)
@@ -190,11 +217,11 @@ def claude(raw, *, session_id, prompt_id, model):
     require(set(answer) <= common | {"error", "message", "parent_tool_use_id"})
     require(set(result) <= common | {"subtype", "is_error", "api_error_status", "stop_reason",
                                      "terminal_reason", "result", "deferred_tool_use", "permission_denials",
-                                     "errors", "structured_output", "duration_ms", "duration_api_ms",
+                                     "errors", "structured_output", "usage", "modelUsage", "duration_ms", "duration_api_ms",
                                      "num_turns", "total_cost_usd"})
     message = answer.get("message")
     require(type(message) is dict and message.get("model") == model and message.get("stop_reason") == "end_turn")
-    require(set(message) == {"model", "stop_reason", "content"})
+    require(set(message) - {"usage"} == {"model", "stop_reason", "content"})
     content = message.get("content")
     require(type(content) is list and len(content) == 1)
     block = content[0]
@@ -211,7 +238,11 @@ def claude(raw, *, session_id, prompt_id, model):
     amount = result.get("total_cost_usd")
     require(amount is None or (type(amount) in (float, int) and 0 <= amount <= sys.float_info.max))
     require(result["num_turns"] == 1)
-    return receipt("claude-code-agent-sdk", CLAUDE_REVISION, raw, block["text"])
+    output = receipt("claude-code-agent-sdk", CLAUDE_REVISION, raw, block["text"])
+    usage = _claude_usage(message, result, model)
+    if usage:
+        output["reported_usage"] = usage
+    return output
 
 
 def compare(request, *, codex_raw, claude_raw, manifest, expected_digest):

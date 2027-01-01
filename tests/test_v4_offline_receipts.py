@@ -148,9 +148,48 @@ def claude_identified():
     return records
 
 
+def claude_metered():
+    records = claude_identified()
+    records[0]["message"]["usage"] = dict(input_tokens=30, output_tokens=15)
+    records[1]["usage"] = dict(input_tokens=100, output_tokens=20, cache_read_input_tokens=12)
+    records[1]["modelUsage"] = dict(fixture=dict(
+        inputTokens=100, outputTokens=20, cacheReadInputTokens=12, cacheCreationInputTokens=0,
+        webSearchRequests=0, costUSD=0.25, contextWindow=8192, maxOutputTokens=1024,
+        canonicalModel="canonical-fixture", provider="firstParty"))
+    return records
+
+
 class Claude(unittest.TestCase):
     def read(self, records):
         return replay.claude(encode(records), session_id="session", prompt_id=PROMPT, model="fixture")
+
+    def test_usage_scopes_are_separate_and_costs_are_not_accepted_as_billing(self):
+        self.assertNotIn("reported_usage", self.read(claude_fixture()))
+        output = self.read(claude_metered())
+        usage = output["reported_usage"]
+        self.assertEqual(usage["assistant"]["input_tokens"], 30)
+        self.assertEqual(usage["result"]["input_tokens"], 100)
+        self.assertEqual(usage["model"]["cacheReadInputTokens"], 12)
+        self.assertIsNone(output["actual_cost"])
+        for value in ("firstParty", "canonical-fixture", "costUSD", "0.25", "fixture"):
+            self.assertNotIn(value, str(output))
+        for key, value in (("webSearchRequests", 1), ("webSearchRequests", False), ("costUSD", -1),
+                           ("inputTokens", 1<<63), ("tool", {}), ("provider", {})):
+            events = claude_metered()
+            events[1]["modelUsage"]["fixture"][key] = value
+            with self.assertRaises(ValueError):
+                self.read(events)
+        events = claude_metered()
+        events[1]["modelUsage"]["other"] = events[1]["modelUsage"]["fixture"]
+        with self.assertRaises(ValueError):
+            self.read(events)
+        for index in (0, 1):
+            for change in (dict(input_tokens=False), dict(output_tokens=-1), dict(tool_use={})):
+                events = claude_metered()
+                target = events[0]["message"] if index == 0 else events[1]
+                target["usage"].update(change)
+                with self.assertRaises(ValueError):
+                    self.read(events)
 
     def test_same_text_distinct_protocol_receipts(self):
         records = claude_fixture()
@@ -287,8 +326,8 @@ class CheckpointComparison(unittest.TestCase):
         self.request = b"isolated sample"
         self.task = self.core.submit("owner", "check", Request(
             "flow", "cpu.digest.v1", "fixture", digest(self.request), int(time.time())+600))
-        raw = encode(codex_fixture())
-        other = encode(claude_identified())
+        raw = encode(codex_metered())
+        other = encode(claude_metered())
         self.spec = dict(task=self.task, request_digest=digest(self.request),
                          codex=dict(thread_id="thread", turn_id="turn", node="a", transcript_digest=digest(raw)),
                          claude=dict(session_id="session", prompt_id=PROMPT, model="fixture",

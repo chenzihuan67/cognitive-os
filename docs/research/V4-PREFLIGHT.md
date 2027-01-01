@@ -105,6 +105,8 @@ python3 -B -S -m cognitive_os.task_core.offline_receipts \
 
 Codex 可在 item/started 后、turn/completed 前带一次 thread/tokenUsage/updated。按同一线程和回合核对，reported_usage 原样分列 last 与 total，不累加、不推算费用。缺失不补零。固定 [v2 schema](https://github.com/openai/codex/tree/cfbdbdcc4a6308425c91e70d30fca332f1bdd530/codex-rs/app-server-protocol/schema/json/v2) 的六个通知文件可用 `python3 -B -m tests.probe_v4_codex_schema "$SCHEMA_V2"` 复核三组合成记录。
 
+Claude 限单模型纯文本归档。assistant.message.usage 与 result.usage 分列输入、输出和可选缓存读写，result.modelUsage 仅接受当前模型的完整计数字段，webSearchRequests 必须为零。reported_usage 分为 assistant、result、model，不合并口径，不回显模型、供应方或报价。其他结构不在该离线子集内。可用 `python3 -B -m tests.probe_v4_claude_sdk "$SDK_SRC"` 通过固定官方 Python SDK 的解析器复测。
+
 退出码 0 仅表示记录可核对。检查 same_text 判断文本是否一致。一致也不代表真实投递或内容正确。delivery_verified 固定为 false，费用未知，无领取或验收权限。核对失败时无标准输出，先用新的账本状态检查任务变更，不自动执行。
 
 ### 统一任务冷备恢复演练
