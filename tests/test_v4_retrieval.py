@@ -652,6 +652,9 @@ class Retrieval(unittest.TestCase):
                        relevant=h["source_label"] in ("train0", "train1")) for h in sample["additional"]]
         saved = self.post(operation="save_alias", labels=labels, sample_digest=sample["sample_digest"],
                           reason="待复核", confirmed=True, **ref)
+        self.accept("held", "IR ranking text today")
+        hit, = docs.search(self.core.path, "today")
+        independent = dict(relevant=True, **{k: hit[k] for k in ("task", "index", "artifact_digest")})
         self.accept("large", "\n".join("IR text " + str(i) for i in range(21)), units=21)
         ref["expected"] = saved["entry_digest"]
         self.assertTrue(self.post(operation="compare_alias", **ref)["truncated"])
@@ -680,10 +683,24 @@ class Retrieval(unittest.TestCase):
             for stale in (change, inspect):
                 with self.assertRaises(PermissionError):
                     self.post(**stale)
+        comparison = dict(operation="compare_sample", id=rule["id"], expected=new["entry_digest"],
+                          previous=saved["entry_digest"], confirmed=True, evaluation=[independent])
+        result = self.post(**comparison)
+        self.assertEqual((result["gained"], result["lost"]), (1, 0))
+        self.assertEqual((result["before"]["missed"], result["after"]["correct"]), (1, 1))
+        self.assertFalse(result["automatic_application"])
+        self.assertNotIn(independent["task"], str(result))
+        opposite = self.post(**dict(comparison, evaluation=[dict(independent, relevant=False)]))
+        self.assertEqual((opposite["gained"], opposite["lost"]), (0, 1))
+        for bad in (dict(confirmed=1), dict(previous=rule["entry_digest"]), dict(evaluation=None),
+                    dict(evaluation=[labels[0]]), dict(expected=saved["entry_digest"])):
+            with self.assertRaises((PermissionError, ValueError)):
+                self.post(**dict(comparison, **bad))
         from tests.probe_v4_continuity import restore
         package = self.root / "corrected"
         anchor = instance_archive.build(self.config.parent, package)
         self.app = CoreWorkspace(restore(self.root, package, anchor, "copy").path)
+        self.assertEqual(self.post(**comparison), result)
         self.assertTrue(self.post(**dict(inspect, expected=new["entry_digest"]))["relevant"])
         old = dict(inspect, operation="past_label", expected=new["entry_digest"],
                    version=2, previous=saved["entry_digest"])
@@ -697,6 +714,8 @@ class Retrieval(unittest.TestCase):
                 self.post(**dict(old, **bad))
         retired = self.post(operation="stop_feedback", id=rule["id"], expected=new["entry_digest"],
                             confirmed=True, reason="暂停")
+        with self.assertRaises(PermissionError):
+            self.post(**dict(comparison, expected=retired["entry_digest"]))
         with self.assertRaises(PermissionError):
             self.post(**old)
         self.assertEqual(self.post(**dict(old, expected=retired["entry_digest"])), report)

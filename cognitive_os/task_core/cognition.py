@@ -556,6 +556,38 @@ def _evaluate(path, item, hits, labels, evaluation, baseline):
                 editor=editor, editor_skipped=skipped, automatic_application=False)
 
 
+def _compare_sample(path, item, args):
+    """Compare consecutive active training sets without reinstating an earlier version."""
+    _rule_source(path, item)
+    edit = item["edits"][-1] if item.get("edits") else {}
+    current, previous = item["feedback"], edit.get("feedback", {})
+    if (args["confirmed"] is not True or edit.get("previous") != args["previous"]
+            or current["method"] != CELL_METHOD or previous.get("method") != CELL_METHOD):
+        raise PermissionError("confirm adjacent training versions")
+    evaluation = args["evaluation"]
+    if type(evaluation) is not list:
+        raise ValueError("missing evaluation")
+    with inspection.readonly(path) as db:
+        samples = [(f["labels"], _frozen_hits(db, path, item, f["labels"], method=CELL_METHOD,
+                                             evaluation=evaluation)) for f in (current, previous)]
+
+    def measure(labels, hits):
+        # Both versions inherit all exclusions, including retired training examples.
+        score = _evaluate(path, item, hits, labels, evaluation, _classify(item, hits, labels))
+        method = score["selected"]
+        counts = score["results"][method]
+        summary = dict(training=len(labels), selected=method,
+                       **{k: counts[k] for k in ("correct", "missed", "false_positive", "uncertain")})
+        return summary, [case[method] == "correct" for case in score["cases"]]
+
+    (after, new), (before, old) = (measure(*sample) for sample in samples)
+    if read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]:
+        raise PermissionError("suggestion changed")
+    return dict(before=before, after=after, evaluated=len(evaluation), automatic_application=False,
+                gained=sum(b and not a for a, b in zip(old, new, strict=True)),
+                lost=sum(a and not b for a, b in zip(old, new, strict=True)))
+
+
 def _evaluation_report(item, evaluation, score):
     """Aggregate only. Bind each held-out judgment to its own outcome regardless of UI order."""
     pairs = sorted(zip(evaluation, score["cases"], strict=True), key=lambda pair: pair[0]["task"])
@@ -1020,7 +1052,7 @@ def command(path, args):
                             confirmed=True, citation={**ref, "version": result["version"],
                                                       "content_digest": result["content_digest"],
                                                       "location": result["location"]})
-    if op in ("source", "status", "compare_alias", "revise", "restore_note", "trial_alias", "save_alias", "start_sample", "stop_feedback", "reuse_alias", "evaluate_alias", "evaluate_sample", "check_draft", "check_hit", "evaluate_hit", "append_hit", "next_example", "label_example", "review_label", "past_label", "correct_label"):
+    if op in ("source", "status", "compare_alias", "revise", "restore_note", "trial_alias", "save_alias", "start_sample", "stop_feedback", "reuse_alias", "evaluate_alias", "evaluate_sample", "compare_sample", "check_draft", "check_hit", "evaluate_hit", "append_hit", "next_example", "label_example", "review_label", "past_label", "correct_label"):
         extra = {"status": ("new_status", "reason", "confirmed"), "revise": ("content", "reason", "confirmed")}
         extra["past_label"] = ("version", "previous", "position")
         extra["review_label"] = ("position",)
@@ -1034,6 +1066,7 @@ def command(path, args):
         extra["evaluate_hit"] = (*extra["check_hit"], "relevant")
         extra["append_hit"] = (*extra["evaluate_hit"], "content_digest", "confirmed", "reason")
         extra["check_draft"] = ("draft",)
+        extra["compare_sample"] = ("evaluation", "previous", "confirmed")
         extra["evaluate_sample"] = ("evaluation",)
         extra["evaluate_alias"] = ("evaluation", "sample_digest")
         extra["start_sample"] = ("labels", "confirmed", "reason")
@@ -1058,7 +1091,7 @@ def command(path, args):
             if item.get("feedback") == feedback:
                 raise ValueError("unchanged feedback")
             return _revise(path, item, dict(args, content=item["content"]), feedback=feedback)
-        if op in ("reuse_alias", "evaluate_alias", "evaluate_sample", "check_draft", "check_hit", "evaluate_hit", "append_hit", "next_example", "label_example", "review_label", "correct_label"):
+        if op in ("reuse_alias", "evaluate_alias", "evaluate_sample", "compare_sample", "check_draft", "check_hit", "evaluate_hit", "append_hit", "next_example", "label_example", "review_label", "correct_label"):
             saved = item.get("feedback", {})
             if saved.get("method") not in SAVED_METHODS:
                 raise PermissionError("no active saved feedback")
@@ -1074,6 +1107,8 @@ def command(path, args):
                 if type(args["draft"]) is not str:
                     raise ValueError("text required")
                 return _trial(path, item, saved["labels"], None, reuse=True, draft=args["draft"])
+            if op == "compare_sample":
+                return _compare_sample(path, item, args)
             if op == "evaluate_sample":
                 _rule_source(path, item)
                 labels, evaluation = saved["labels"], args["evaluation"]
