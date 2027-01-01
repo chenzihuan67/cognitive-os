@@ -367,20 +367,63 @@ function detail(item, id, project) {
     area.append(el("strong", expression + (info.result === undefined ? "" : " = " + info.result)));
     const send = (operation, args) => change({operation, task:id, ...scope, ...args});
     if (info.state === "accepted") {
-      button(area, "下载已验收结果", async () => {
+      async function rebuild() {
         const fresh = await request("cpuTask", {operation:"inspect", task:id, ...scope});
         if (fresh.task !== id || fresh.state !== "accepted" || fresh.attempt !== info.attempt ||
-            fresh.artifact_digest !== info.artifact_digest || fresh.result !== fresh.values[0] - fresh.values[1])
-          throw Error();
+            fresh.artifact_digest !== info.artifact_digest || fresh.result !== info.result ||
+            !Array.isArray(fresh.values) || fresh.values.length !== 2 ||
+            fresh.values.some((n, i) => !Number.isSafeInteger(n) || n !== info.values[i]) ||
+            !Number.isSafeInteger(fresh.result) || fresh.result !== fresh.values[0] - fresh.values[1] ||
+            await sha(new TextEncoder().encode(String(fresh.result))) !== fresh.artifact_digest) throw Error();
         const output = {project:project || null, task:id, attempt:fresh.attempt, values:fresh.values,
           result:fresh.result, result_sha256:fresh.artifact_digest};
+        return new TextEncoder().encode(JSON.stringify(output,null,2));
+      }
+      button(area, "下载已验收结果", async () => {
+        const bytes = await rebuild();
         const link = el("a", "");
-        const url = URL.createObjectURL(new Blob([JSON.stringify(output,null,2)], {type:"application/json"}));
+        const url = URL.createObjectURL(new Blob([bytes], {type:"application/json"}));
         link.href = url;
         link.download = "difference-" + id + ".json";
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       });
+      const check = el("details", "");
+      check.append(el("summary", "核对单项计算副本"),
+        el("small", "只在浏览器逐字节比较原下载文件。重新排版、项目或尝试不同都会不一致。不会上传文件。"));
+      const picker = el("input", "");
+      picker.type = "file";
+      picker.accept = ".json";
+      picker.setAttribute("aria-label", "选择单项计算副本");
+      const verdict = el("small", "");
+      verdict.setAttribute("aria-live", "polite");
+      picker.onchange = () => { verdict.textContent = ""; };
+      check.append(picker);
+      button(check, "复核单项计算副本", async () => {
+        const file = picker.files[0];
+        verdict.textContent = "";
+        if (!file?.size || file.size > 4096) {
+          verdict.textContent = "请选择不超过 4 KiB 的非空文件。";
+          return;
+        }
+        const current = () => picker.files[0] === file && check.isConnected && check.open;
+        try {
+          const expected = await rebuild();
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          if (current()) verdict.textContent = bytes.length === expected.length && expected.every((b,i) => b === bytes[i])
+            ? "单项副本与已验收原单一致。" : "单项副本不一致，请核对原文件和任务。";
+        } catch {
+          if (current()) verdict.textContent = "无法核对副本，请检查文件及原始验收凭据。";
+        }
+      });
+      check.ontoggle = () => {
+        if (!check.open) {
+          picker.value = "";
+          verdict.textContent = "";
+        }
+      };
+      check.append(verdict);
+      area.append(check);
     }
     const pending = ["queued","waiting_resource"].includes(info.state);
     const now = Math.floor(Date.now()/1000);

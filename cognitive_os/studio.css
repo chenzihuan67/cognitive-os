@@ -400,6 +400,8 @@ a{color:#8cdbca;text-underline-offset:3px}
 #documentPanel p, #dialoguePanel p { white-space:pre-wrap; flex-basis:100%; margin:4px 0 }
 #dialoguePanel [data-dialogue-preview] pre { white-space:pre-wrap; overflow-wrap:anywhere; font:inherit }
 
+#workspaceRows [data-calculation] .row > details { min-width:0; max-width:100%; overflow-wrap:anywhere }
+#workspaceRows [data-calculation] input[type=file] { display:block; width:100% }
 #workspaceRows .review-history { display:grid; gap:4px; min-width:0; overflow-wrap:anywhere }
 #workspaceRows .review-history:not(:empty) { margin-block:8px }
 #ownerSession { min-width:0; overflow-wrap:anywhere; padding:12px }

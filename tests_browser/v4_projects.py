@@ -134,11 +134,32 @@ def main():
             click("核对计算")
             with page.expect_download() as download:
                 click("下载已验收结果")
-            data = json.loads(download.value.path().read_bytes())
+            single = download.value.path().read_bytes()
+            data = json.loads(single)
             assert data["project"] == original and data["values"] == [80, 33]
             assert data["result"] == 47 and data["result_sha256"] == digest(b"47")
             assert core.result("owner", data["task"])["digest"] == data["result_sha256"]
             page.set_viewport_size({"width": 320, "height": 800})
+            verify = page.get_by_text("核对单项计算副本", exact=True)
+            verify.press("Enter")
+            file = page.get_by_label("选择单项计算副本")
+            observed = []
+            def capture(route):
+                observed.append(route.request.post_data_json["args"])
+                route.continue_()
+            page.route("**/api", capture)
+            for body, expected in ((single, "单项副本与已验收原单一致"),
+                                   (single.replace(original.encode(), b"other"), "单项副本不一致"),
+                                   (single + b" ", "单项副本不一致"),
+                                   (bytes(4097), "请选择不超过 4 KiB")):
+                file.set_input_files(dict(name="copy.json", mimeType="application/json", buffer=body))
+                page.get_by_role("button", name="复核单项计算副本").press("Enter")
+                expect(page.get_by_text(expected, exact=False)).to_be_visible()
+            page.unroute("**/api", capture)
+            assert observed == [dict(operation="inspect", task=data["task"], project=original)] * 3
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            verify.press("Enter")
+            expect(file).to_have_value("")
             picker.get_by_text("结项成果清单 · 下载与复核", exact=True).click()
             page.once("dialog", lambda dialog: dialog.accept())
             with page.expect_download() as saved:
