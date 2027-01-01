@@ -61,6 +61,36 @@ class Workflow(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unverified prerequisite"):
             inspection.workspace_snapshot(self.core.path)
 
+    def test_timeline_cursor_scoped_stable_and_no_receipt_or_principal(self):
+        from cognitive_os.task_core import control, event
+        first, other = self.add("first"), self.add("second")
+        with self.core._transaction() as db:
+            for i in range(11):
+                event(db, first, "host_budget_" + digest(b"fixture"), receipt="not-for-display")
+            event(db, first, "unrecognized-text")
+        def read(**kw):
+            return control.command(self.core.path, dict(operation="timeline", task=first, **kw))
+        latest = read()
+        self.assertEqual(latest["total"], 14)
+        self.assertEqual([e["kind"] for e in latest["events"]], ["other"] + 11*["host_budget"])
+        for private in ("receipt", "not-for-display", "unrecognized-text", digest(b"fixture"), other):
+            self.assertNotIn(private, str(latest))
+        cursor = dict(anchor=latest["anchor"], before=latest["next_before"])
+        older = read(**cursor)
+        self.assertIsNone(older["next_before"])
+        self.assertEqual([e["kind"] for e in older["events"]], ["authorized", "submitted"])
+        foreign = self.core.events("owner", other)[0][0]
+        for bad in ({"before":True}, {"before":str(foreign)}, {"before":"0"}, {"anchor":False}, {"limit":100}):
+            with self.assertRaises(ValueError):
+                read(**dict(cursor, **bad))
+        self.core.authorize("owner", other, "local", self.pin, self.deadline)
+        self.assertEqual(read(**cursor), older)
+        self.core.authorize("owner", first, "local", self.pin, self.deadline)
+        with self.assertRaises(ValueError):
+            read(**cursor)
+        with self.assertRaises(ValueError):
+            read(anchor=latest["anchor"])
+
     def test_expired_grant_excluded_before_task_deadline(self):
         expiry = self.deadline - 500
         self.add("expiring", until=expiry, priority=100)

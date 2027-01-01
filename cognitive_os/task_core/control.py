@@ -61,11 +61,60 @@ def _recovery_target(db, task, attempt):
     return dict(task=task, attempt=attempt, state=row["state"], heartbeat_ns=str(high)), row["fingerprint"]
 
 
+_EVENT_NAMES = frozenset("""
+submitted authorized waiting_resource admitted running cancel_requested unknown review accepted failed
+cancelled revoked not_sent driver_completed owner_verified_stop install_progress project_closed
+writing_saved writing_withdrawn csv_result_saved csv_result_withdrawn study_discard study_clearance
+delegation_clearance refusal_clearance study_retired ollama_cleanup_requested ollama_cleanup_absent ollama_cleanup_retained
+""".split())
+
+
+def _public_event(kind):
+    if kind in _EVENT_NAMES:
+        return kind
+    for prefix in ("model_permission", "chat_pull", "host_budget"):
+        if re.fullmatch(prefix + "_[a-f0-9]{64}", kind):
+            return prefix
+    return "other"
+
+
+def _timeline(path, args):
+    """Read newest first, without receipts, budget identities or unrecognized event text."""
+    _fields(args, "task", optional=("before", "anchor"))
+    task = _task_id(args["task"])
+    _check_live_root(path)
+    with readonly(path) as db:
+        row, _ = fetch(db, task)
+        count, latest = db.execute("SELECT count(*),max(seq) FROM events WHERE task=?", (task,)).fetchone()
+        if not count:
+            raise ValueError("missing task history")
+        params = [task]
+        clause = ""
+        if "anchor" in args and args["anchor"] != str(latest):
+            raise ValueError("timeline changed")
+        if "before" in args:
+            before = args.get("before")
+            if (args.get("anchor") != str(latest) or type(before) is not str or
+                    not re.fullmatch("[1-9][0-9]{0,18}", before) or int(before) > latest or
+                    not db.execute("SELECT 1 FROM events WHERE task=? AND seq=?", (task, int(before))).fetchone()):
+                raise ValueError("timeline changed or invalid cursor")
+            clause = " AND seq<?"
+            params.append(int(before))
+        rows = db.execute("SELECT seq,at,kind,attempt FROM events WHERE task=?" + clause +
+                          " ORDER BY seq DESC LIMIT 13", params).fetchall()
+    events = [dict(seq=str(r["seq"]), at_ns=str(r["at"]), kind=_public_event(r["kind"]),
+                   attempt=r["attempt"]) for r in rows[:12]]
+    return dict(task=task, state=row["state"], revision=row["revision"], total=count, events=events,
+                anchor=str(latest), next_before=events[-1]["seq"] if len(rows) > 12 else None)
+
+
 def command(path, args):
     """Unified owner lifecycle commands: events, attempt_record, result, recover, confirm_stopped, cancel."""
     if type(args) is not dict:
         raise ValueError("invalid command")
     op = args.get("operation")
+    if op == "timeline":
+        return _timeline(path, args)
     if op == "recovery_target":
         _fields(args, "task", "attempt")
         _check_live_root(path)

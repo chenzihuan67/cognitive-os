@@ -5294,6 +5294,45 @@ function ownerSessionPanel(list, state, project) {
   card.append(message, selection);
 }
 
+function timeline(item, task) {
+  const box = el("details", "");
+  box.append(el("summary", "核对任务事件"),
+    el("small", "按账本序号从新到旧，每页最多 12 条。仅显示类别、记录时间和尝试编号。"));
+  const output = el("div", "", "row");
+  output.setAttribute("aria-live", "polite");
+  const names = {...labels, submitted:"已登记", authorized:"已授权", revoked:"已撤销授权",
+    not_sent:"未发出", driver_completed:"执行端交回结果", owner_verified_stop:"本人确认停止",
+    install_progress:"安装进度", project_closed:"项目结项", writing_saved:"文字成果保存",
+    writing_withdrawn:"文字成果撤回", csv_result_saved:"表格成果保存", csv_result_withdrawn:"表格成果撤回",
+    study_discard:"放弃学习", study_clearance:"学习清场", delegation_clearance:"代办清场",
+    refusal_clearance:"拒收清场", study_retired:"经验停用", model_permission:"模型使用许可决定",
+    chat_pull:"对话许可决定", host_budget:"宿主预算登记", ollama_cleanup_requested:"已申请模型清理",
+    ollama_cleanup_absent:"核对标签已不在", ollama_cleanup_retained:"核对标签仍在"};
+  async function load(cursor={}, newer=null) {
+    try {
+      const data = await request("taskControl", {operation:"timeline", task:task.id, ...cursor});
+      if (data.task !== task.id || data.state !== task.state || data.revision !== task.revision ||
+          (cursor.anchor && cursor.anchor !== data.anchor)) throw Error();
+      output.replaceChildren(el("strong", "本任务共 " + data.total + " 条事件"));
+      for (const event of data.events) {
+        const date = new Date(Number(BigInt(event.at_ns)/1000000n));
+        output.append(el("p", "序号 " + event.seq + " · " + (names[event.kind] || "其他事件") +
+          " · " + date.toLocaleString()));
+        if (event.attempt) output.append(el("small", "尝试 " + event.attempt));
+      }
+      if (newer) button(output, "返回较新事件", () => load(newer.cursor, newer.parent));
+      if (data.next_before) button(output, "更早事件", () =>
+        load({before:data.next_before, anchor:data.anchor}, {cursor:{...cursor, anchor:data.anchor}, parent:newer}));
+    } catch {
+      output.textContent = "任务或事件已变化，或未能核对。请刷新工作台后重新查看。";
+    }
+    if (box.open) focusSection(output);
+  }
+  button(box, "读取最近事件", () => load());
+  box.append(output);
+  item.append(box);
+}
+
 function recoveryReview(item, task) {
   const box = el("div", "", "row");
   box.setAttribute("aria-live", "polite");
@@ -5510,6 +5549,7 @@ async function reload(discard = false) {
           button(item, "返回拉取原单", () => { box.open = true; focusSection(line); });
         }
       }
+      if (data.workbench) timeline(item, task);
       if (data.workbench && task.current_attempt) {
         const timing = el("div", "", "row");
         timing.setAttribute("aria-live", "polite");
