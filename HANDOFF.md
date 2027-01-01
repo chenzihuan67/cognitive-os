@@ -2371,6 +2371,12 @@ tests.test_v4_compare、tests.test_v4_dialogue 与 A3 精确标签独立许可�
 
 关联原需求 01,03,07,13,15,20,22,30,33,34，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-17c / 52j · 节点领取未分派即退出不再遗留占用
+
+隔离子进程在分派前退出，修复前重开实测 admitted。NodeDriver 非持久预算路径把领取及分派登记放入同一事务，实际驱动调用仍在提交之后。分派登记前及登记后未提交时退出均回到原队列，无额外事件或占用，原任务可继续。tests.test_v4_nodes、test_a4_nodes_acp、test_a5_handoff、test_v4_acp、test_v4_budget、test_v4_continuation 共 53 项通过，含未知执行占用保护。未接真实外部节点。
+
+关联原需求 16,23,24,25,30,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 de57f985328d0e0bafa75ec004cdf7bc4763b700。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续复核本机节点在领取与分派之间中断时的任务与资源一致性。
+上一笔已回读提交 8028354dd72fec25f4cca95102c96069306d0ad7。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续排查模型、资料、差值和对话执行入口的同类领取断点。

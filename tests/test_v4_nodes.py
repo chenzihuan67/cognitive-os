@@ -41,6 +41,38 @@ class NodeAdmissionTests(unittest.TestCase):
         self.core.authorize("owner", task, node, self.pin, self.until)
         return task
 
+    def test_process_exit_before_driver_io_rolls_back_claim_and_session(self):
+        import subprocess
+        import sys
+        worker = """
+import os, sys
+from pathlib import Path
+from tests.test_v4_nodes import Core, Echo, NodeRegistration, NodeRegistry, Principal
+config, task, pin, phase = sys.argv[1:]
+core = Core(Path(config), "owner", slots=3)
+registry = NodeRegistry()
+registry.register_principal(Principal("p", "local"))
+registry.register_node(NodeRegistration("a", "p", ("cpu.digest.v1",), "local", pin))
+dispatch = core._dispatch
+def interrupt(*args):
+    if phase == "after":
+        assert dispatch(*args)
+    os._exit(41)
+core._dispatch = interrupt
+Echo(registry, "a").execute_task(core, task, input_bytes=b"x")
+"""
+        for phase in ("before", "after"):
+            task = self.ready(phase)
+            before = self.core.events("owner", task)
+            result = subprocess.run([sys.executable, "-B", "-c", worker, str(self.config), task,
+                                     self.pin, phase], timeout=15)
+            self.assertEqual(result.returncode, 41)
+            reopened = Core(self.config, "owner", slots=3)
+            self.assertEqual(reopened.status("owner", task)["state"], "queued")
+            self.assertEqual(reopened.events("owner", task), before)
+            self.assertFalse(reopened.resources("owner"))
+            self.assertEqual(self.driver.execute_task(reopened, task, input_bytes=b"x")[0]["state"], "review")
+
     def test_implicit_capability_no_budget_on_rejection_or_replay(self):
         bad = self.ready("image", capability="gpu.image.v1")
         with self.assertRaises(PermissionError):

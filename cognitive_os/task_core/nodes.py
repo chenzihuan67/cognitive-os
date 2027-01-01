@@ -346,12 +346,16 @@ class NodeDriver:
         session = uuid4().hex
 
         def start():
-            ticket = core.claim(task, self.node_id, pin, capability=capability,
-                                node_capabilities=self.registration.capabilities,
-                                node_limit=self.registration.max_concurrent, expected_revision=expected_revision)
-            if ticket and core.dispatch(ticket, self.node_id, pin, input_bytes, session):
-                return ticket
-            return None
+            # Commit admission and the possible send together. A process
+            # exit before commit cannot strand an undispatched lease.
+            with core._transaction() as db:
+                ticket = core._claim(db, task, self.node_id, pin, capability=capability,
+                                     node_capabilities=self.registration.capabilities,
+                                     node_limit=self.registration.max_concurrent,
+                                     expected_revision=expected_revision)
+                if ticket and core._dispatch(db, ticket, self.node_id, pin, input_bytes, session):
+                    return ticket
+                return None
 
         with self.registry._lock:
             if self.registry._budget_core is not None:
