@@ -9,7 +9,7 @@ from tests.test_v4_compare import lab, answer, enable_pair, MODEL
 def main():
     with lab() as env, sync_playwright() as pw:
         enable_pair(env)
-        answer(env, MODEL)
+        ref = answer(env, MODEL)
         env.app.dialogue_engine = None
         env.regrant()
         browser = pw.chromium.launch(executable_path=os.environ["STUDIO_CHROMIUM_EXECUTABLE"])
@@ -38,7 +38,7 @@ def main():
             click("打开文字成果")
             expect(editor).to_have_value("修订版")
             click("撤回第 2 版", True)
-            expect(row).to_contain_text("第 2 版 · 本人编辑 · 已撤回")
+            expect(row).to_contain_text("第 2 版 · 本人编辑 · 续修自第 1 版 · 已撤回")
             expect(row.get_by_role("button", name="下载第 2 版正文")).to_have_count(0)
             click("读取第 1 版")
             expect(editor).to_have_value(text)
@@ -48,6 +48,20 @@ def main():
                 click("下载第 3 版正文")
             assert download.value.path().read_bytes() == text.encode()
             assert download.value.suggested_filename.endswith("-v3.txt")
+            expect(row).to_contain_text("续修自第 1 版")
+            click("读取第 1 版")
+            expect(row).to_contain_text("从第 1 版继续编辑")
+            editor.fill("基于旧版的修改")
+            env.post("writing_withdraw", **ref, id=env.post("writing_list", **ref)["versions"][0]["id"], confirmed=True)
+            click("保存文字新版本", True)
+            expect(row).to_contain_text("保存未确认")
+            click("打开文字成果")
+            expect(editor).to_have_value("基于旧版的修改")
+            click("保存文字新版本")
+            expect(row).to_contain_text("草稿所用版本已撤回")
+            assert len(env.post("writing_list", **ref)["versions"]) == 3
+            click("放弃本页编辑", True)
+            expect(editor).to_have_value(text)
             assert not row.locator("em").count() and len(env.calls) == 1
             for width in (320, 390, 810, 1280):
                 page.set_viewport_size({"width": width, "height": 800})

@@ -16,12 +16,23 @@ def _object(path, ref):
     return dialogue._obj_path(path, "writing", ref)
 
 
-def _encode(turn, previous, number, text):
+def _base(versions, task, ref):
+    if ref is not None:
+        check_hash(ref)
+        version = versions.get(ref)
+        if not version or version["task"] != task or version["withdrawn"]:
+            raise PermissionError("writing base unavailable")
+    return ref
+
+
+def _encode(turn, previous, number, text, based_on=None):
     if type(text) is not str or not text.strip() or len(text.encode()) > 32768 or "\x00" in text:
         raise ValueError("expected 1–32768 bytes of text")
     source = {k: turn[k] for k in ("task", "artifact_digest", "model_receipt", "model")}
     data = dict(schema="dialogue-writing:1", source=source, number=number, previous=previous,
                 text=text, edited=text != turn["reply"])
+    if based_on is not None:
+        data["based_on"] = based_on
     return json.dumps(data, ensure_ascii=False, sort_keys=True, indent=2).encode()
 
 
@@ -50,10 +61,14 @@ def history(db, path, task=None):
         body = json.loads(raw)
         previous = heads.get(key)
         number = versions[previous]["number"]+1 if previous else 1
-        if raw != _encode(turn, previous, number, body["text"]):
+        # A later withdrawal does not invalidate a previously committed derivative.
+        base = _base(versions, key, body.get("based_on"))
+        if raw != _encode(turn, previous, number, body["text"], base):
             raise ValueError("writing chain mismatch")
         heads[key] = ref
         versions[ref] = dict(task=key, id=ref, number=number, edited=body["edited"], withdrawn=False)
+        if base:
+            versions[ref]["based_on_number"] = versions[base]["number"]
     return versions, heads
 
 
@@ -62,7 +77,7 @@ def command(core, args):
     write = op in ("writing_save", "writing_withdraw")
     extra = {"writing_list": (), "writing_read": ("id",), "writing_save": ("previous", "previous_withdrawn", "text", "confirmed"),
              "writing_withdraw": ("id", "confirmed")}
-    _fields(args, "task", "artifact_digest", *extra[op])
+    _fields(args, "task", "artifact_digest", *extra[op], optional=("based_on",) if op == "writing_save" else ())
     if write and args["confirmed"] is not True:
         raise PermissionError("explicit owner decision required")
     task = args["task"]
@@ -83,7 +98,8 @@ def command(core, args):
                 if args["text"] == current["text"]:
                     raise ValueError("unchanged text")
             number = len(versions)+1
-            data = _encode(turn, head, number, args["text"])
+            base = _base(versions, task, args.get("based_on"))
+            data = _encode(turn, head, number, args["text"], base)
             ref = digest(data)
             _write(_object(path, ref), data)
             event(db, task, SAVE, receipt=ref)

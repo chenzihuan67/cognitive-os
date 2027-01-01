@@ -32,6 +32,23 @@ class Writing(unittest.TestCase):
                           **({"confirmed": True} if op == "writing_withdraw" else {}))
         self.assertFalse(self.post(operation="writing_list", **second)["versions"])
 
+    def test_old_version_base_must_be_live_at_save_not_forever(self):
+        first = self.post(**self.body)["id"]
+        second = self.post(**dict(self.body, previous=first, text="newer"))["id"]
+        other = answer(self.env, OTHER)
+        foreign = self.post(**{**self.body, **other})["id"]
+        change = dict(self.body, previous=second, text="from first", based_on=first)
+        with self.assertRaises(PermissionError):
+            self.post(**dict(change, based_on=foreign))
+        third = self.post(**change)["id"]
+        self.post(operation="writing_withdraw", **self.ref, id=first, confirmed=True)
+        with self.assertRaises(PermissionError):
+            self.post(**dict(change, previous=third, text="too late"))
+        data = json.loads(self.post(operation="writing_read", **self.ref, id=third)["payload"])
+        self.assertEqual((data["based_on"], data["previous"]), (first, second))
+        self.env.close_http()
+        self.assertTrue(instance_archive.build(self.env.config.parent, self.env.root/"cold"))
+
     def test_edit_concurrency_withdrawal_cold_reopen_and_tampering(self):
         self.env.app.dialogue_engine = None
         saved = self.post(**self.body)

@@ -442,19 +442,24 @@ function writingEditor(row, turn) {
     const {versions, head} = await call("list");
     const withdrawn = !!versions.at(-1)?.withdrawn;
     const saved = writingDrafts.get(turn.task);
-    const original = saved ?? (head && !withdrawn ? (await read(head)).text : turn.reply);
+    let base = saved ? saved.base : (withdrawn ? null : head);
+    const original = saved?.text ?? (head && !withdrawn ? (await read(head)).text : turn.reply);
     const editor = el("textarea", "");
     editor.rows = 6;
     editor.cols = 20;
     editor.setAttribute("aria-label", "成果正文");
     editor.value = original;
-    editor.oninput = () => writingDrafts.set(turn.task, editor.value);
+    editor.oninput = () => writingDrafts.set(turn.task, {base, text:editor.value});
     const notice = el("small", saved !== undefined ? "已恢复本页未保存文字，请核对最新版本。" :
       withdrawn ? "最新版已撤回，当前从原回复重新起草。" : "保留原回复。修改仅用于文字成果。");
     notice.setAttribute("aria-live", "polite");
     panel.replaceChildren(el("strong", "文字成果 · " + versions.length + " 版"), notice, editor,
-      el("small", "最多 32 KiB。未保存文字仅留本页，重载即清除。撤回停用本版下载，保留历史，已下载文件不受影响。"));
+      el("small", "最多 32 KiB。未保存文字仅留本页，重载即清除。撤回停用本版读取、下载和续修。保留历史，已保存的衍生版本及下载文件不受影响。"));
     button(panel, "保存文字新版本", async () => {
+      if (base && !versions.some(v => v.id === base && !v.withdrawn)) {
+        notice.textContent = "草稿所用版本已撤回。请读取有效版本或放弃本页编辑。";
+        return;
+      }
       const text = editor.value;
       if (!text.trim() || new TextEncoder().encode(text).length > 32768) {
         notice.textContent = "请填写正文，最多 32 KiB。";
@@ -463,7 +468,7 @@ function writingEditor(row, turn) {
       if (!confirm("另存第 " + (versions.length+1) + " 版文字成果？不会发送给模型。")) return;
       editor.disabled = true;
       try {
-        await call("save", {previous:head, previous_withdrawn:withdrawn, text, confirmed:true});
+        await call("save", {previous:head, previous_withdrawn:withdrawn, based_on:base, text, confirmed:true});
         writingDrafts.delete(turn.task);
         await open();
       } catch {
@@ -479,6 +484,7 @@ function writingEditor(row, turn) {
       const label = "第 " + v.number + " 版";
       const block = el("div", "", "row");
       block.append(el("small", label + (v.edited ? " · 本人编辑" : " · 原回复") +
+        (v.based_on_number ? " · 续修自第 " + v.based_on_number + " 版" : "") +
         (v.withdrawn ? " · 已撤回" : "") + " · " + v.id.slice(0, 12)));
       panel.append(block);
       if (v.withdrawn) continue;
@@ -488,7 +494,8 @@ function writingEditor(row, turn) {
         const data = await read(v.id);
         if (before !== editor.value || !editor.isConnected) return;
         editor.value = data.text;
-        writingDrafts.set(turn.task, data.text);
+        base = v.id;
+        editor.oninput();
         notice.textContent = "从" + label + "继续编辑，保存将新增版本。";
       });
       button(block, "下载" + label + "正文", async () => {
