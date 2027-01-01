@@ -32,6 +32,32 @@ def _task_request():
     return json.loads(raw, object_pairs_hook=unique)
 
 
+def _unified_dashboard(args):
+    from .task_core.inspection import existing
+    config = args.instance.absolute()
+    if (args.root is not None or args.disk or args.port is not None or args.vault_research_copy
+            or config.name != "instance.toml" or config.resolve() != config or existing(config) is None):
+        raise ValueError("请指定已有统一内核实例的 instance.toml，不支持旧控制台参数。")
+    if not args.open and not sys.stdout.isatty():
+        raise ValueError("请在本机交互终端启动或指定 --open，避免会话地址进入日志。")
+    from . import ship
+    with ship.workspaces(config.parent, observe_performance=False, require_core=True) as (server, url, control, _):
+        if control is not None or server.server_address[0] != "127.0.0.1":
+            raise ValueError("仅允许本机统一工作台。")
+        if args.open:
+            import webbrowser
+            if not webbrowser.open(url):
+                raise ValueError("未能打开浏览器，请在本机交互终端去掉 --open 后重试。")
+        else:
+            print("本机会话地址，请勿分享", url, flush=True)
+        print("统一工作台已启动，请等待操作完成后按 Ctrl+C 关闭。", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="cognitive-os")
     commands = parser.add_subparsers(dest="action", required=True)
@@ -89,7 +115,9 @@ def main(argv=None):
     dashboard.add_argument("instance", type=Path)
     dashboard.add_argument("--root", type=Path)
     dashboard.add_argument("--disk", type=Path, action="append", default=[])
-    dashboard.add_argument("--port", type=int, default=8765)
+    dashboard.add_argument("--port", type=int, help="legacy port (default 8765)")
+    dashboard.add_argument("--unified", action="store_true",
+                           help="open existing local task-core workbench on a dynamic loopback port")
     dashboard.add_argument("--open", action="store_true")
     dashboard.add_argument("--vault-research-copy", action="store_true", help="Enable copy-only vault page")
     vault_cli.configure(commands.add_parser("vault", help="copy-only storage candidate"))
@@ -147,6 +175,8 @@ def main(argv=None):
             history = command(existing(args.instance), dict(operation="review_history", task=args.job_id))
             print(json.dumps(history, ensure_ascii=True, indent=2))
             return 0
+        if args.action == "dashboard" and args.unified:
+            return _unified_dashboard(args)
         if args.action in ("jobs", "enqueue", "work-once", "cancel", "mark-interrupted",
                             "run", "task-review", "dashboard", "hub-review"):
             from .task_core.inspection import existing, jobs, MixedAuthority
@@ -182,7 +212,8 @@ def main(argv=None):
             return 0
         if args.action == "dashboard":
             from .dashboard import serve
-            serve(args.instance, args.root, args.disk, args.port, args.open, args.vault_research_copy)
+            serve(args.instance, args.root, args.disk, 8765 if args.port is None else args.port,
+                  args.open, args.vault_research_copy)
             return 0
         if args.action == "inventory":
             from .inventory import discover

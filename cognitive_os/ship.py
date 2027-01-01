@@ -100,7 +100,8 @@ def _entry_start(record, release, feed):
 
 
 @contextmanager
-def workspaces(directory, software_root=None, disks=(), remote_port=51191, *, observe_performance=True):
+def workspaces(directory, software_root=None, disks=(), remote_port=51191, *, observe_performance=True,
+               require_core=False):
     config = instance_config(directory)
     lock = state_database(config, "studio-session.sqlite3")
     if lock.exists():
@@ -123,6 +124,8 @@ def workspaces(directory, software_root=None, disks=(), remote_port=51191, *, ob
             with studio:
                 yield studio, url, None, config
             return
+        if require_core:
+            raise ValueError("未找到统一内核账本，未启动旧工作台。")
         app = studio_server.Studio(config)
         app.recover()
         with dashboard.make_server(config, software_root, disks, port=0,

@@ -54,6 +54,64 @@ class Cli(Instance):
         self.assertEqual(self.core.status("owner", self.task)["state"], "queued")
         self.assert_single()
 
+    def test_dashboard_unified_serves_same_owner_ledger_and_no_legacy_fallback(self):
+        from contextlib import redirect_stdout
+        from http.client import HTTPConnection
+        from io import StringIO
+        from threading import Thread
+        from urllib.parse import urlsplit
+        from unittest.mock import patch
+        from cognitive_os import cli as entry, ship
+
+        before = self.core.path.read_bytes()
+        real = ship.studio_server.server
+        captured = []
+        def loopback(app):
+            server, address = real(app)
+            captured.append(server)
+            return server, address
+
+        def run_requests(address):
+            url = urlsplit(address)
+            def snapshot():
+                client = HTTPConnection(url.hostname, url.port, timeout=5)
+                try:
+                    client.request("POST", "/api", json.dumps(dict(action="snapshot", args={})),
+                                   {"Origin":"http://" + url.netloc, "X-Session":url.fragment,
+                                    "Content-Type":"application/json"})
+                    response = client.getresponse()
+                    captured.append((response.status, json.loads(response.read())))
+                finally:
+                    client.close()
+                    captured[0].shutdown()
+            worker = Thread(target=snapshot)
+            worker.start()
+            return True
+
+        with patch.object(ship.studio_server, "server", side_effect=loopback), \
+                patch("webbrowser.open", side_effect=run_requests), redirect_stdout(StringIO()) as output:
+            self.assertEqual(entry.main(["dashboard", "--unified", "--open", str(self.config)]), 0)
+        self.assertNotIn("http", output.getvalue())
+        self.assertEqual(captured[0].server_address[0], "127.0.0.1")
+        status, data = captured[1]
+        self.assertEqual(status, 200)
+        self.assertEqual([row["id"] for row in data["tasks"]], [self.task])
+        self.assertNotIn("owner_session", data)
+        self.assertEqual(before, self.core.path.read_bytes())
+        with ship.workspaces(self.config.parent, require_core=True):
+            with self.assertRaises(ValueError), ship.workspaces(self.config.parent, require_core=True):
+                self.fail("second session")
+        for flags in ((), ("--port", "8765"), ("--vault-research-copy",), ("--disk", ".")):
+            with self.assertRaises(CalledProcessError):
+                cli(self.config, "dashboard", "--unified", *flags)
+        empty = initialize(self.root / "empty")
+        with self.assertRaises(CalledProcessError):
+            cli(empty, "dashboard", "--unified", "--open")
+        with patch.object(ship.studio_server, "Studio", side_effect=AssertionError):
+            with self.assertRaisesRegex(ValueError, "统一内核"), ship.workspaces(empty.parent, require_core=True):
+                self.fail("legacy fallback")
+        self.assert_single()
+
     def test_unified_enqueue_and_work_once_only_dispatch_the_named_authorized_calculation(self):
         import time
         from cognitive_os.task_core import cpu
