@@ -669,7 +669,17 @@ async function dialoguePanel(list) {
     el("small", "隔离工作台。每轮单独授权执行，采纳后才能引用追问。")
   );
   const mres = await request("dialogueTask", {operation: "models"});
-  const hres = await request("dialogueTask", {operation: "history"});
+  const pending = chatDraft.pending;
+  const hres = await request("dialogueTask", {operation: "history", locate:pending?.request});
+  const match = (hres.turns || []).find(t => t.matched_request);
+  if (pending && pending === chatDraft.pending && match &&
+      match.prompt === pending.prompt && match.thread_id === pending.thread_id &&
+      match.parent_task === (pending.parent_task ?? null) && match.deadline === pending.deadline &&
+      match.selection_mode === pending.mode && match.model === pending.selection.model &&
+      match.generation === pending.selection.generation) {
+    chatDraft = {text:"", model:chatDraft.model, parent:null, pending:null};
+    card.append(el("small", "已按原登记请求找到轮次 " + match.task.slice(0, 8) + "，没有重复登记。"));
+  }
   const models = mres.models || [];
   const current = turn => models.includes(turn.model) && !!turn.generation &&
     mres.generations?.[turn.model] === turn.generation;
@@ -721,12 +731,17 @@ async function dialoguePanel(list) {
     }
     select.value = chatDraft.model;
     promptInput.value = chatDraft.text;
+    promptInput.readOnly = select.disabled = !!chatDraft.pending;
     const staleSelection = () => chatDraft.pending?.selection &&
       (!current(chatDraft.pending.selection) ||
        (chatDraft.pending.mode === "auto" && chatDraft.pending.selection.model !== automatic));
     function updateHint() {
       if (staleSelection()) {
         hint.textContent = "登记时的模型或许可已变更。请先核对轮次，确认未登记后点“新对话”保留文字并重新选模。";
+        return;
+      }
+      if (chatDraft.pending) {
+        hint.textContent = "登记结果未确认，已保留原请求。刷新核对，或按原请求再次登记。点“新对话”可保留文字并放弃原请求编号。";
         return;
       }
       if (chatDraft.parent && !current(chatDraft.parent)) {
@@ -770,6 +785,7 @@ async function dialoguePanel(list) {
       });
     }
     button(card, "新对话", async () => {
+      promptInput.readOnly = select.disabled = false;
       chatDraft.parent = chatDraft.pending = null;
       updateHint();
       promptInput.focus();
@@ -777,6 +793,10 @@ async function dialoguePanel(list) {
     button(card, "登记对话轮次", async () => {
       const text = promptInput.value;
       const chosen = select.value;
+      if (new TextEncoder().encode(text).length > 16384) {
+        status.textContent = "本轮问题超过 16 KiB，请缩短后再登记。";
+        return;
+      }
       if (!text.trim() || (chosen === "__auto__" ? !automatic : !models.includes(chosen))) {
         status.textContent = "请填写对话内容并确认可用模型。";
         return;
@@ -800,6 +820,7 @@ async function dialoguePanel(list) {
         ...(parent ? {parent_task:parent.task} : {}),
         deadline: Math.floor(Date.now() / 1000) + 1800,
       };
+      promptInput.readOnly = select.disabled = true;
       const payload = chatDraft.pending;
       await request("dialogueTask", payload);
       if (chatDraft.pending === payload) chatDraft = {text:"", model:chosen, parent:null, pending:null};
@@ -929,6 +950,10 @@ async function dialoguePanel(list) {
     }
     if (turn.state === "accepted" && current(turn)) {
       button(row, "引用追问", async () => {
+        if (chatDraft.pending) {
+          status.textContent = "登记尚未确认，未替换原请求。请先核对轮次。";
+          return;
+        }
         chatDraft.parent = {task:turn.task, thread_id:turn.thread_id, model:turn.model, generation:turn.generation};
         chatDraft.model = turn.model;
         chatDraft.pending = null;

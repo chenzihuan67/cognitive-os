@@ -123,6 +123,20 @@ class DialogueHTTP(unittest.TestCase):
                          until=self.env.until, confirmed=True)
         return dict(task=auth["task"], fingerprint=auth["fingerprint"], revision=auth["revision"], confirmed=True)
 
+    def test_reconcile_lost_registration_by_request_not_repeated_text(self):
+        args = dict(prompt="相同文字", thread_id="alpha", deadline=self.env.until)
+        first = self.post("submit", request="1"*32, **args)
+        second = self.post("submit", request="2"*32, **args)
+        self.assertNotEqual(first["task"], second["task"])
+        original = self.post("history")["turns"]
+        self.assertEqual(original, self.post("history", locate="3"*32)["turns"])
+        self.assertEqual(self.post("history", locate="2"*32)["turns"], [first, dict(second, matched_request=True)])
+        self.assertEqual(self.post("history", locate="2"*32, thread_id="other")["turns"], [])
+        self.assertEqual(self.post("history")["turns"], original)
+        for bad in (1, "dlg_" + "1"*32, "z"*32):
+            self.post("history", 400, locate=bad)
+        self.assertFalse(self.env.calls)
+
     def test_previously_displayed_permission_cannot_bind_to_new_task(self):
         selection = dict(model=MODEL, generation=self.post("models")["generations"][MODEL])
         self.env.regrant()

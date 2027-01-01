@@ -81,6 +81,40 @@ def main():
             assert len(env.calls) == 2 and len(env.calls[-1]["messages"]) == 3
             click("拒绝回复")
             panel.locator("[data-dialogue-state=failed]").wait_for()
+            # A missing response must not silently change the request id or its parent.
+            requests = []
+            def lose(route):
+                args = route.request.post_data_json["args"]
+                assert args["operation"] == "submit"
+                requests.append(args)
+                if len(requests) == 2:
+                    assert route.fetch().ok
+                route.abort()
+            follow.click()
+            panel.locator("#dialoguePromptInput:focus").wait_for()
+            prompt.fill("文"*5500)
+            click("登记对话轮次")
+            expect(page.locator("#connection")).to_contain_text("超过 16 KiB")
+            expect(prompt).to_be_editable()
+            prompt.fill("登记确认测试")
+            for _ in range(2):
+                page.route("**/api", lose, times=1)
+                click("登记对话轮次")
+                if len(requests) == 1:
+                    expect(panel).to_contain_text("已保留原请求")
+                    expect(prompt).not_to_be_editable()
+                    expect(panel.locator("#dialogueModelSelect")).to_be_disabled()
+                    follow.click()
+                    expect(page.locator("#connection")).to_contain_text("未替换原请求")
+                    expect(prompt).to_have_value("登记确认测试")
+            expect(panel).to_contain_text("已按原登记请求找到轮次")
+            assert len(requests) == 2 and requests[0] == requests[1] and requests[0]["parent_task"]
+            expect(prompt).to_have_value("")
+            expect(prompt).to_be_editable()
+            expect(panel.locator("[data-dialogue-state=waiting_authorization]")).to_have_count(1)
+            click("撤销轮次")
+            expect(panel.locator("[data-dialogue-state=waiting_authorization]")).to_have_count(0)
+            assert len(env.calls) == 2
             prompt.fill("未提交草稿")
             page.locator("#overviewRefresh").click()
             panel.locator("[data-dialogue-state=failed]").wait_for()

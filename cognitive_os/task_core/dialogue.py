@@ -353,9 +353,11 @@ def review_turn(core, task, *, attempt, artifact_digest, accept, confirmed, engi
     return inspect_turn(core.path, task)
 
 
-def history(path, thread_id=None):
+def history(path, thread_id=None, *, locate=None):
     if path is None:
         raise PermissionError("isolated dialogue workflow not enabled")
+    if locate is not None and (type(locate) is not str or not re.fullmatch(r"[a-f0-9]{32}", locate)):
+        raise ValueError("invalid registration reference")
     if thread_id is not None:
         identifier(thread_id)
     with readonly(path) as db:
@@ -367,6 +369,11 @@ def history(path, thread_id=None):
         if any(not isinstance(tid, str) or not re.fullmatch(r"[a-f0-9]{32}", tid) for tid in ids):
             raise ValueError("invalid task")
         turns = [read_turn(db, path, tid) for tid in ids]
+        if locate is not None:
+            match = db.execute("SELECT id FROM tasks WHERE workflow=? AND request=?", (FLOW, "dlg_" + locate)).fetchone()
+            for turn in turns:
+                if match and turn["task"] == match[0]:
+                    turn["matched_request"] = True
     if thread_id is not None:
         turns = [t for t in turns if t["thread_id"] == thread_id]
     return turns
@@ -449,8 +456,8 @@ def command(path, args, *, engine=None):
         return {"models": sorted(allowed), "executable": type(engine) is OllamaBridge,
                 "generations": {name: rec["generation"] for name, rec in allowed.items()}}
     if op == "history":
-        _fields(args, optional=("thread_id",))
-        return {"turns": history(path, args.get("thread_id"))}
+        _fields(args, optional=("thread_id", "locate"))
+        return {"turns": history(path, args.get("thread_id"), locate=args.get("locate"))}
     if op == "submit":
         _fields(args, "request", "thread_id", "prompt", "deadline", optional=("mode", "model", "parent_task", "selection"))
         if "selection" in args and type(args["selection"]) is not dict:

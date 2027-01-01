@@ -1263,6 +1263,12 @@ task_core_list_jobs 返回 next_cursor，保持 installs_only 筛选并传入 cu
 
 关联原需求 20,21,23,30,35,36,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-06k / 47h · 登记断线后找回原轮次
+
+历史读取可在同一快照标出原请求，页面同时核对正文、线程、父轮、期限、选模和许可。无法确认时冻结输入和选模，引用追问不再丢弃原请求，可按原编号重试或明确新开。超出 16 KiB 提前提示。test_v4_dialogue、test_v4_drafts、test_b3_dialogue、test_v4_compare 共 20 项、JS 411、Chromium v4_dialogue、v4_drafts、v4_compare、v4_room_recovery 通过，含服务端接收前后两次断线与同文不同编号。原请求仅页内保留，整页重载后需核对历史。
+
+关联原需求 03,15,16,22,30,33,34,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 127f6f162eec5dcaf36b91922f6fae1292e3f48a。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 06/47 追问切换时的未确认草稿保护。
+上一笔已回读提交 cb18216e54edb744d15dc01d9bd15735e1ca8449。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 60/61 独立回归和旧管家覆盖，核对 27/28 可复用能力。
