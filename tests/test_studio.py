@@ -762,6 +762,20 @@ Studio(sys.argv[1]).run(sys.argv[2])"""
                 api.assert_called_once()
                 read.assert_called_once()
 
+    def test_remote_responses_cannot_confirm_local_generation_or_residency(self):
+        name = "demo:latest"
+        model = dict(name=name, digest=PIN)
+        for kind in ("load", "unload", "text"):
+            spec = dict(kind=kind, name=name, model=model)
+            for wrong in (dict(remote_host="remote"), dict(remote_model=False), dict(error="")):
+                reply = dict(done=True, model=name, response="ok", done_reason="stop", **wrong)
+                with self.subTest(kind=kind, wrong=wrong), patch.object(tools, "describe", return_value=model), \
+                        patch.object(tools, "api", return_value=reply) as api, \
+                        patch.object(tools, "resident", return_value={}):
+                    with self.assertRaisesRegex(ValueError, "模型不符"):
+                        tools.execute(spec, b"synthetic")
+                    api.assert_called_once()
+
     def test_finished_text_and_old_attempts(self):
         name = "qwen3.5:9b"
         model = dict(name=name,digest=PIN)

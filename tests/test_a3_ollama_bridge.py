@@ -753,6 +753,43 @@ class A3OllamaBridgeTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     studio_tools.describe("text", self.model)
 
+    def test_bad_generation_count_never_becomes_receipt_metadata(self):
+        for n, value in enumerate((True, -1, 0.5, 2**53, {"private":"text"}, 0, 42)):
+            task, prompt = self._ready_infer(f"counts{n}")
+            reply = dict(model=self.model, response="ok", done=True, eval_count=value)
+            self.state.raw["/api/generate"] = json.dumps(reply).encode(), 0
+            status, output = self.bridge.infer_task(self.core, task, model=self.model,
+                                                    expected_digest=self.digest, prompt_bytes=prompt)
+            self.assertEqual(status["state"], "review")
+            self.assertEqual(json.loads(output)["eval_count"], value if n >= 5 else None)
+            self.assertNotIn(b"private", output)
+
+    def test_remote_marker_on_reply_never_confirms_local_inference(self):
+        from cognitive_os import ollama_adapter as adapter
+        for n, wrong in enumerate((dict(remote_host="remote"), dict(remote_model=False), dict(error=""))):
+            reply = dict(model=self.model, done=True, response="ok", **wrong)
+            with self.assertRaises(UnconfirmedModel):
+                adapter._completion(reply, self.model)
+            with self.assertRaises(UnconfirmedModel):
+                adapter._reported_model(dict(embeddings=[[0.5]], **wrong), self.model, optional=True)
+            chat = dict(model=self.model, done=True, message=dict(role="assistant", content="ok"), **wrong)
+            self.state.raw["/api/chat"] = json.dumps(chat).encode(), 0
+            with self.assertRaises(IncompleteText):
+                self.bridge.chat(self.model, self.digest, [dict(role="user", content="test")], before_send=lambda: None)
+            self.assertEqual(self.state.requests.count("/api/chat"), n+1)
+            self.state.raw["/api/generate"] = json.dumps(reply).encode(), 0
+            task, prompt = self._ready_infer(f"origin{n}")
+            with self.assertRaises(IncompleteText):
+                self.bridge.infer_task(self.core, task, model=self.model, expected_digest=self.digest,
+                                       prompt_bytes=prompt)
+            self.assertEqual(self.state.requests.count("/api/generate"), n+1)
+            status = self.core.status("owner", task)
+            self.assertEqual(status["state"], "unknown")
+            attempt = status["current_attempt"]
+            rec = self.core.attempt_record("owner", task, attempt)
+            self.core.confirm_stopped("owner", task, attempt, session=rec["session_ref"],
+                                      evidence_hash=digest(b"fixture stopped"), verified_stopped=True)
+
     def test_catalog_veto_before_and_after_execution(self):
         row = {"name": self.model, "digest": self.digest}
         good = {"models": [row]}

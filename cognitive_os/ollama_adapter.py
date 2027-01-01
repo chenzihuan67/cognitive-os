@@ -195,6 +195,8 @@ def status(*, import_target=None, install_checks=None):
 
 
 def _reported_model(result, expected, *, optional=False):
+    if not local_metadata(result):
+        raise UnconfirmedModel("unconfirmed local model response")
     # Some older embedding responses contain vectors only. Do not invent
     # an engine report from the request, even when there is only one model.
     if optional and "model" not in result:

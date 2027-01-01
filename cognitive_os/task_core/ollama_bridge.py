@@ -498,7 +498,7 @@ class OllamaBridge:
             if resp.get("model") != model:
                 raise UnconfirmedModel("engine returned mismatched model")
             text = resp.get("response")
-            if ("error" in resp or resp.get("done") is not True or resp.get("done_reason", "stop") != "stop"
+            if (not local_metadata(resp) or resp.get("done") is not True or resp.get("done_reason", "stop") != "stop"
                     or not isinstance(text, str) or not text.strip()):
                 raise IncompleteText("incomplete generation response")
             self._verify_model_digest(model, expected_digest)
@@ -507,7 +507,7 @@ class OllamaBridge:
                 "model": model,
                 "digest": expected_digest,
                 "response": text,
-                "eval_count": resp.get("eval_count"),
+                "eval_count": engine_counter(resp.get("eval_count")),
             }, sort_keys=True, separators=(",", ":")).encode()
             core.completed(ticket, INFER_NODE, pin, session, ticket.attempt, output)
             return core.status(core.owner, task), output
@@ -610,7 +610,7 @@ class OllamaBridge:
             "model": tag, "messages": messages, "stream": False, "keep_alive": 0,
         })
         message = response.get("message")
-        if (response.get("model") != tag or response.get("done") is not True or "error" in response
+        if (response.get("model") != tag or response.get("done") is not True or not local_metadata(response)
                 or response.get("done_reason", "stop") != "stop" or type(message) is not dict
                 or message.get("role") != "assistant" or message.get("tool_calls")
                 or type(message.get("content")) is not str or not message["content"].strip()):

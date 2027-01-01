@@ -395,7 +395,8 @@ def execute(spec, raw, *, before_embed=None):
             if "think" in spec:
                 payload["think"] = spec["think"]
         result = api("/api/generate", payload)
-        require(result["done"] is True and result["model"] == name, "模型不符或响应不完整")
+        require(ollama_adapter.local_metadata(result) and result.get("done") is True
+                and result.get("model") == name, "模型不符或响应不完整")
         if kind == "text":
             from .performance import engine_response
             engine_response(result)
