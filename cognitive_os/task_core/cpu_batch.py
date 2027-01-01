@@ -28,7 +28,8 @@ def run_projects(path, selected, *, principal, confirmed, stop):
     return _run(path, selected, principal, confirmed, stop, None, None, multiple=True)
 
 
-def resume(path, package, selected_ids, *, expected_revision, principal, confirmed, stop, project=None):
+def resume(path, package, selected_ids, *, expected_revision, principal, confirmed, stop, project=None,
+           stop_event=None):
     """Host-only. A sender cannot choose the local revision, budget, or tasks."""
     if type(expected_revision) is not str or not re.fullmatch("[a-f0-9]{40}", expected_revision):
         raise ValueError("host must pin a full revision")
@@ -41,12 +42,13 @@ def resume(path, package, selected_ids, *, expected_revision, principal, confirm
         raise PermissionError("checkpoint not ready for selected work")
     by_id = {item["task"]: item for item in frozen["pending_pool"]}
     selected = [{k: by_id[t][k] for k in ("task", "revision", "fingerprint")} for t in selected_ids]
-    result = _run(path, selected, principal, confirmed, stop, project, frozen["authority_digest"])
+    result = _run(path, selected, principal, confirmed, stop, project, frozen["authority_digest"],
+                  stop_event=stop_event)
     return dict(result, previous_digest=frozen["package_digest"],
                 checkpoint=handoff.build_package(path, revision_ref=expected_revision))
 
 
-def _run(path, selected, principal, confirmed, stop, project, checkpoint, *, multiple=False):
+def _run(path, selected, principal, confirmed, stop, project, checkpoint, *, multiple=False, stop_event=None):
     """Trusted host supplies the policy and a stop signal, not client data."""
     if (confirmed is not True or type(principal) is not Principal or principal.billing_scope != "local_free"
             or principal.provider != "local" or not callable(stop)):
@@ -97,12 +99,12 @@ def _run(path, selected, principal, confirmed, stop, project, checkpoint, *, mul
         try:
             result = driver.execute_task(core, task, input_bytes=local.encode(info["values"]),
                                          capability=local.CAPABILITY, expected_revision=pending[task],
-                                         checkpoint=checkpoint)
+                                         checkpoint=checkpoint, stop_event=stop_event)
         except QuotaExhaustedError:
             reason = "budget"
             break
         if result is None:
-            reason = "not_claimed"
+            reason = "stopped" if stop_event is not None and stop_event.is_set() else "not_claimed"
             break
         review.append(task)
         if checkpoint is not None:

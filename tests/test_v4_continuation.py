@@ -153,3 +153,69 @@ print(json.dumps(cpu_batch.resume(inspection.existing(Path(sys.argv[1])), json.l
         self.assertEqual(verified["needs_review"], ids[1:2])
         self.assertEqual(self.resume(fresh, [ids[2]])["budget"]["used"], 2)
         self.assertIsNone(self.core.status("owner", ids[0])["current_attempt"])
+
+    def test_owner_session_freezes_wakeup_waits_without_polling_and_stops(self):
+        import time
+        from threading import Event
+        from cognitive_os.task_core.owner_session import OwnerSession
+        from cognitive_os.task_core import inspection
+
+        ids = [e["task"] for e in self.ready_batch()]
+        original = local.calculate
+        entered, release = Event(), Event()
+
+        def hold(data):
+            entered.set()
+            self.assertTrue(release.wait(10))
+            return original(data)
+
+        opts = dict(principal=Principal("host", "local", max_budget_units=2), revision="1"*40)
+        package = self.checkpoint()
+        with OwnerSession(self.core.path, **opts) as session:
+            with self.assertRaises(PermissionError):
+                session.wake(package, ids, confirmed=False)
+            with patch.object(local, "calculate", hold):
+                selected = ids[:2]
+                result = session.wake(package, selected, confirmed=True)
+                try:
+                    self.assertTrue(entered.wait(10))
+                    selected[1] = ids[3]
+                    package.clear()
+                    with self.assertRaises(PermissionError):
+                        session.wake({}, ids, confirmed=True)
+                finally:
+                    release.set()
+                finished = result.result(timeout=10)
+            self.assertEqual(finished["review"], ids[:2])
+            with patch.object(inspection, "readonly", wraps=inspection.readonly) as read:
+                time.sleep(0.1)
+                read.assert_not_called()
+            again = session.wake(finished["checkpoint"], ids[2:], confirmed=True)
+            self.assertEqual(again.result(timeout=10)["reason"], "budget")
+            session.stop()
+            with self.assertRaises(PermissionError):
+                session.wake(finished["checkpoint"], ids[2:], confirmed=True)
+        for task in ids[2:]:
+            self.assertIsNone(self.core.status("owner", task)["current_attempt"])
+
+    def test_session_stopped_after_preflight_before_claim_then_restart(self):
+        from cognitive_os.task_core.owner_session import OwnerSession
+        from cognitive_os.task_core.nodes import NodeRegistry
+        ids = [e["task"] for e in self.ready_batch()]
+        package = self.checkpoint()
+        opts = dict(principal=Principal("host", "local", max_budget_units=1), revision="1"*40)
+        start = NodeRegistry._start_persistent
+
+        def stopping(*args, **kwargs):
+            session.stop()
+            return start(*args, **kwargs)
+
+        with OwnerSession(self.core.path, **opts) as session, patch.object(NodeRegistry, "_start_persistent", stopping):
+            result = session.wake(package, ids, confirmed=True).result(timeout=10)
+            self.assertEqual((result["reason"], result["review"]), ("stopped", []))
+            self.assertFalse(self.core.resources("owner"))
+        with OwnerSession(self.core.path, **opts) as fresh:
+            done = fresh.wake(result["checkpoint"], ids, confirmed=True).result(timeout=10)
+            self.assertEqual((done["reason"], done["review"]), ("budget", ids[:1]))
+            with self.assertRaises(ValueError):
+                fresh.wake(package, ids, confirmed=True).result(timeout=10)
