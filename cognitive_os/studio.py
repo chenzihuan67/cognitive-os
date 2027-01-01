@@ -369,9 +369,8 @@ class Studio:
 
     @contextmanager
     def transaction(self, write=True):
-        plain(self.path)
-        require(self.path.stat().st_nlink == 1, "数据库存在硬链接")
-        with closing(sqlite3.connect(self.path, timeout=5)) as db, db:
+        from .task_core.inspection import reopen_legacy
+        with closing(reopen_legacy(self.path, timeout=5)) as db, db:
             db.row_factory = sqlite3.Row
             db.execute("PRAGMA foreign_keys=ON")
             db.execute("PRAGMA secure_delete=ON")

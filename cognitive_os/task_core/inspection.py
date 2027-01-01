@@ -61,6 +61,20 @@ def selecting(path):
             os.close(fd)
 
 
+def reopen_legacy(path, *, timeout, initializing=False):
+    """Existing adapters never create a second ledger after an instance switch."""
+    if path.name not in LEGACY:
+        raise ValueError("unexpected legacy database")
+    check_mode(path)
+    if not present(path):
+        if initializing:
+            return sqlite3.connect(path, timeout=timeout)
+        raise ValueError("legacy database unavailable")
+    from ..vault_candidate import plain
+    plain(path)
+    return sqlite3.connect(path.as_uri() + "?mode=rw", uri=True, timeout=timeout)
+
+
 def existing(instance):
     path = state_database(instance, CORE)
     if not present(path):

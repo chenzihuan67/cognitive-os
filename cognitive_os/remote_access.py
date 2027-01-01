@@ -342,8 +342,9 @@ class RemoteAccess:
         self.http = self.thread = None
         self.listener_error = False
         self.verifier = None
-        from .task_core.inspection import selecting
-        with selecting(self.path), self.db() as db:
+        from .task_core.inspection import reopen_legacy, selecting
+        with selecting(self.path), closing(
+                reopen_legacy(self.path, timeout=5, initializing=True)) as db, db:
             db.executescript('''CREATE TABLE IF NOT EXISTS settings(id INTEGER PRIMARY KEY CHECK(id=1),
                 host TEXT NOT NULL, expires INTEGER NOT NULL, models TEXT NOT NULL,
                 resume INTEGER NOT NULL CHECK(resume IN (0,1)), team TEXT NOT NULL, audience TEXT NOT NULL);
@@ -411,9 +412,8 @@ class RemoteAccess:
 
     @contextmanager
     def db(self):
-        if self.path.exists():
-            need(plain(self.path).stat().st_nlink == 1)
-        with closing(sqlite3.connect(self.path, timeout=5)) as db, db:
+        from .task_core.inspection import reopen_legacy
+        with closing(reopen_legacy(self.path, timeout=5)) as db, db:
             yield db
 
     def log(self, actor, action, status):

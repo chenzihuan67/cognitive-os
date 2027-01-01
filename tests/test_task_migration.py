@@ -482,3 +482,32 @@ class EvidenceDamage(Instance):
         with self.assertRaises(ValueError):
             self.core.claim(child, "fixture", pin)
         self.assertFalse(self.core.resources("owner"))
+
+
+class LegacyReopen(unittest.TestCase):
+    def test_retained_handles_cannot_recreate_legacy_ledgers_after_directory_switch(self):
+        from cognitive_os.remote_access import RemoteAccess
+        from cognitive_os.studio import Studio
+        root = Path(self.enterContext(TemporaryDirectory()))
+        config = initialize(root / "测试 #1")
+        queue = JobQueue(config)
+        studio = Studio(config)
+        from cognitive_os.model_assets import Assets
+        studio.assets = Assets(studio.path.parent, studio)
+        remote = RemoteAccess(config, studio, port=0)
+        self.assertIsNone(remote.http)
+        self.assertEqual(queue.jobs(), [])
+        self.assertFalse(studio.gpu_busy())
+        self.assertFalse(remote.config()[0])
+        state = queue.database.parent
+        state.rename(root / "preserved")
+        core = Core(config, "owner")
+        before = core.path.read_bytes()
+        for operation in (queue.jobs, studio.gpu_busy, remote.config):
+            with self.subTest(operation=operation.__name__):
+                with self.assertRaises(MixedAuthority):
+                    operation()
+        self.assertEqual(core.path.read_bytes(), before)
+        for name in ("jobs.sqlite3", "studio.sqlite3", "remote-access.sqlite3"):
+            self.assertFalse((state / name).exists())
+            self.assertTrue((root / "preserved" / name).is_file())
