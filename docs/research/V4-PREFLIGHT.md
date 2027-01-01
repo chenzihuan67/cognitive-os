@@ -126,3 +126,13 @@ python3 -B -m tests.probe_v4_cold_replay --offline-research-copy "$PACKAGE" "$AN
 ```
 
 工具复用现有恢复、清单比对和原件语义验证，重读临时副本的任务状态、文字和 CSV 版本及撤回数、资料与清场数、可用临时学习摘要数与已停用数、目标及退出数和其他认知记录数。按 document_modes 分别核对长期资料、临时学习和纯代办。owner_refused 是本人拒收数，parser_rejected 是解析器拒绝数，refused_cleared 是两类拒绝中已清场的数量，已计入 cleared。拒绝后清场不产生学习摘要。原包及临时副本均需通过最终核对。正常退出删除临时副本，无激活和服务启动。核对失败返回非零，不能据此放行。只输出汇总，仍须与持有人的预期逐项对照。恢复演练不证明跨机可用、永久擦除、模型许可可继承或真实学习效果。
+
+### 单独核对异常终态
+
+仅限已获准的离线合成记录。使用独立留存的整个输入原始字节摘要。单个 JSON 对象最多 256 KiB，只有 binding 和 event。不要提交输入或错误正文。
+
+```bash
+python3 -B -S -m cognitive_os.task_core.offline_terminal --digest "$DIGEST" < "$TERMINAL"
+```
+
+Codex 的 binding 仅含 protocol（codex）、thread_id 和 turn_id。event 只接受固定 v2 的 turn/completed 失败或中断子集，itemsView 为 notLoaded。固定 schema 探针另验三条异常记录。支持范围见 tests/test_v4_terminal.py。输出只用于说明本条终态，退出码 0 表示诊断成立。它不验证投递、实际费用、未载入操作、任务完成或停止，不释放租约，也不重试或切换账号。正式文本核对仍拒收这些记录。
