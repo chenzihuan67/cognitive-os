@@ -13,6 +13,7 @@ from cognitive_os.task_core.owner_session import OwnerSession
 from cognitive_os.vault_candidate import plain
 from init_instance import initialize
 
+LAB_POLL_SECONDS = 0.05
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = (cpu, installation, dialogue, document_domain)
 
@@ -93,7 +94,7 @@ def serve(root, *, create, butler, documents=(), trusted_png=None, ocr_data=None
         with OwnerSession(app.path, revision=revision, principal=Principal("lab", "local")) as owner:
             if butler:
                 app.owner_session = owner
-            thread = Thread(target=http.serve_forever, args=(0.05,))
+            thread = Thread(target=http.serve_forever, args=(LAB_POLL_SECONDS,))
             thread.start()
             try:
                 yield url
