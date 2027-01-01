@@ -1687,6 +1687,12 @@ Chromium 延迟 File.arrayBuffer 后改动来源再改回，修复前捕获了�
 
 关联原需求 02,21,22,30,34,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-05g / 16b · 模型清理与重启时复查驻留
+
+宿主原有停止凭据与独占存储前提不变。清理前拒绝仍驻留、同摘要其他标签或歧义清单。收到删除回执且标签消失后若仍驻留则保留未决状态，重开只读核对库存与驻留，未重发删除。A3、A8、对话与对照 54 项通过，Chromium v4_cleanup_history 及 JS 语法通过。回环测试不能证明显存已归还或共享层物理清除。
+
+关联原需求 02,20,21,24,30,35,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 40bfc76d42ad63e83a28d1c71e4cdaef6195dde8。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 16/07 退出后模型版本和未决驻留恢复。
+上一笔已回读提交 07ff026fac32378667841dff1fa37f1f61f61d53。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 07 推理前驻留检查期间换版和停发。

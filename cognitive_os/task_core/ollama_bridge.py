@@ -119,7 +119,7 @@ class OllamaBridge:
         finally:
             conn.close()
 
-    def _verify_model_digest(self, model, expected_digest, *, allow_absent=False):
+    def _verify_model_digest(self, model, expected_digest, *, allow_absent=False, exclusive=False):
         """Aliases can veto an operation, but only an exact local tag can verify it."""
         key = catalog_key(model)
         if not key or key.endswith((":cloud", "-cloud")):
@@ -135,6 +135,9 @@ class OllamaBridge:
             name = row["name"]
             alias = row.get("model", name)
             if key not in (catalog_key(name), catalog_key(alias)):
+                if exclusive and (catalog_key(name) != catalog_key(alias)
+                                  or catalog_digest(row.get("digest")) in (None, expected_digest)):
+                    raise UnconfirmedVersion("shared or ambiguous cleanup inventory")
                 continue
             if (found or name != model or alias != model or row.get("remote_host")
                     or row.get("remote_model")
@@ -452,7 +455,9 @@ class OllamaBridge:
 
             with inspection.readonly(core.path) as db:
                 guard(db)
-            self._verify_model_digest(model, expected_digest)
+            if not self._absent(model, expected_digest):
+                raise UnconfirmedVersion("cleanup target still resident")
+            self._verify_model_digest(model, expected_digest, exclusive=True)
             # Persist intent before dispatch. If the process dies, neither a
             # missing response nor a new caller may send this DELETE again.
             with core._transaction() as db:
@@ -471,6 +476,8 @@ class OllamaBridge:
                 result = self._request_json("DELETE", "/api/delete", {"name": model})
                 if result or self._verify_model_digest(model, expected_digest, allow_absent=True):
                     raise ValueError("cleanup not confirmed")
+                if not self._absent(model, expected_digest):
+                    raise UnconfirmedVersion("cleanup release unconfirmed")
                 _record_cleanup(db, task, attempt, rec["pin"], "absent")
         return {"deleted": True, "model": model, "task": task, "attempt": attempt}
 
@@ -488,6 +495,8 @@ class OllamaBridge:
                     raise PermissionError("no matching pending cleanup")
                 installation._cleanup_evidence(core, db, task, attempt, PULL_NODE, pin)
                 present = self._verify_model_digest(model, expected_digest, allow_absent=True)
+                if not self._absent(model, expected_digest):
+                    raise UnconfirmedVersion("cleanup release unconfirmed")
                 _record_cleanup(db, task, attempt, pin, "retained" if present else "absent")
         return {"present": present, "model": model, "task": task, "attempt": attempt}
 

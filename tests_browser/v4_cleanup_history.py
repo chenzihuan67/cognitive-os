@@ -31,6 +31,7 @@ def main():
         row = page.locator("article").filter(has_text="清理尝试 " + args["attempt"])
         expect(row).to_contain_text(args["task"])
         expect(row).to_contain_text("勿再次删除")
+        expect(row).to_contain_text("库存与驻留")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         fixture.state.inventory = {}
         fixture.bridge.reconcile_cleanup(fixture.core, confirmed_stopped=True, **args)

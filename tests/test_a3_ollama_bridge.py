@@ -791,6 +791,40 @@ class A3OllamaBridgeTests(unittest.TestCase):
         installation = next(row["installation"] for row in rows if row["id"] == args["task"])
         self.assertEqual(installation["cleanup_history"], [dict(attempt=args["attempt"], outcome=outcome)])
 
+    def test_cleanup_checks_shared_bytes_and_residency_around_delete_and_on_restart(self):
+        args = self.stopped_target()
+        exact = dict(name=self.model, digest=self.digest)
+        alias = dict(name="alias:latest", digest="sha256:" + self.digest.upper(), size_vram=0)
+        resident = {"models": [alias]}
+        empty = {"models": []}
+        for other in (alias, dict(alias, digest="invalid"), dict(alias, model="unrelated")):
+            self.state.snapshots = [{"models": [exact, other]}]
+            with self.assertRaises(UnconfirmedVersion):
+                self.bridge.delete_stopped_model(self.core, confirmed=True, **args)
+        for runners in (resident, {"error": "unavailable"}, {"models": [dict(exact, size_vram=-1)]}):
+            self.state.residents = [runners]
+            with self.assertRaises(UnconfirmedVersion):
+                self.bridge.delete_stopped_model(self.core, confirmed=True, **args)
+        self.assertFalse(self.state.deleted)
+        self.assertFalse(engine_busy(self.core.path))
+        self.state.residents = [empty, resident]
+        self.state.snapshots = [{"models": [exact, dict(alias, digest="1"*64)]}, empty]
+        with self.assertRaises(UnconfirmedVersion):
+            self.bridge.delete_stopped_model(self.core, confirmed=True, **args)
+        self.assert_cleanup_status(args, "pending")
+        self.core = Core(self.config, "owner", slots=1)
+        self.state.inventory = {}
+        self.state.residents = [resident, empty]
+        with self.assertRaises(UnconfirmedVersion):
+            self.bridge.reconcile_cleanup(self.core, confirmed_stopped=True, **args)
+        self.assertTrue(engine_busy(self.core.path))
+        self.assert_cleanup_status(args, "pending")
+        result = self.bridge.reconcile_cleanup(self.core, confirmed_stopped=True, **args)
+        self.assertFalse(result["present"])
+        self.assert_cleanup_status(args, "absent")
+        self.assertFalse(engine_busy(self.core.path))
+        self.assertEqual(self.state.deleted, [self.model])
+
     def test_missing_delete_response_holds_restart_then_read_only_reconcile(self):
         from cognitive_os import ship_update
         args = self.stopped_target()
@@ -1006,7 +1040,7 @@ class A3OllamaBridgeTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.bridge.delete_stopped_model(self.core, old, previous, model=self.model, confirmed=True,
                                              exclusive_store=lambda *_: nullcontext(self.digest))
-        self.assertEqual(self.state.requests, ["/api/tags"])
+        self.assertEqual(self.state.requests, ["/api/ps", "/api/tags"])
         self.assertFalse(self.state.deleted)
 
 

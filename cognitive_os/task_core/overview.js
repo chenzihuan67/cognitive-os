@@ -306,7 +306,7 @@ const nextStepHints = {
 };
 
 const pauseLabels = {
-  ollama_cleanup: "模型清理结果未确认。请由宿主核实停止并只读复查库存，勿再次删除。",
+  ollama_cleanup: "模型清理结果未确认。请由宿主核实停止并只读复查库存与驻留，勿再次删除。",
   unresolved_tasks: "存在未确认结束任务（阻止升级）",
   waiting_authorization: "存在待授权任务",
   waiting_resource: "存在等待资源任务",
@@ -3367,7 +3367,7 @@ async function reload() {
           item.textContent += " · " + progress.completed + " / " + progress.total + " 字节";
         }
         for (const cleanup of task.installation.cleanup_history || []) {
-          const outcomes = {pending:"结果未确认，请由宿主核实停止并只读复查库存，勿再次删除。",
+          const outcomes = {pending:"结果未确认，请由宿主核实停止并只读复查库存与驻留，勿再次删除。",
             retained:"当时复查仍有该标签，不代表当前库存。",
             absent:"当时复查未见该标签，不代表共享文件已删除。"};
           item.append(el("small", "清理尝试 " + cleanup.attempt + " · " + outcomes[cleanup.outcome]));
