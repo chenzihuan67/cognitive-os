@@ -214,6 +214,41 @@ def main():
             with page.expect_download() as exact:
                 click("下载第 7 版正文")
             assert exact.value.path().read_bytes() == mixed.encode()
+            library.locator("summary").first.click()
+            field.fill("第三段")
+            find.click()
+            pick = library.get_by_role("button", name="选作对照第 7 版")
+            pick.click()
+            editor.fill("尚未定稿的修改")
+            withdrawals = []
+
+            def lose_withdraw(route):
+                args = route.request.post_data_json["args"]
+                assert args["operation"] == "writing_withdraw"
+                withdrawals.append(args["id"])
+                if len(withdrawals) == 2:
+                    assert route.fetch().ok
+                route.abort()
+
+            page.route("**/api", lose_withdraw, times=1)
+            click("撤回第 7 版", True)
+            expect(row).to_contain_text("第 7 版撤回未确认")
+            expect(editor).to_have_value("尚未定稿的修改")
+            assert not env.post("writing_list", **ref)["versions"][-1]["withdrawn"]
+            expect(pick).to_have_count(0)
+            expect(library.get_by_role("button", name="移除对照")).to_have_count(0)
+            click("打开文字成果")
+            find.click()
+            pick.click()
+            page.route("**/api", lose_withdraw, times=1)
+            click("撤回第 7 版", True)
+            expect(row).to_contain_text("已核对第 7 版已撤回，未重发")
+            expect(row.get_by_role("button", name="下载第 7 版正文")).to_have_count(0)
+            expect(editor).to_have_value("尚未定稿的修改")
+            expect(pick).to_have_count(0)
+            expect(library.get_by_role("button", name="移除对照")).to_have_count(0)
+            last = env.post("writing_list", **ref)["versions"][-1]
+            assert last["withdrawn"] and withdrawals == [last["id"]]*2
             assert len(env.calls) == 2
             for width in (320, 390, 810, 1280):
                 page.set_viewport_size({"width": width, "height": 800})

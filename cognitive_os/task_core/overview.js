@@ -1292,9 +1292,28 @@ function writingEditor(row, turn) {
       }
       button(block, "撤回" + label, async () => {
         if (!confirm("停用" + label + "的读取与下载？已下载的文件仍会保留。")) return;
-        await call("withdraw", {id:v.id, confirmed:true});
-        row.dispatchEvent(new Event("writing-withdrawn", {bubbles:true}));
-        await open();
+        let confirmed = false;
+        try {
+          confirmed = (await call("withdraw", {id:v.id, confirmed:true})).withdrawn === v.id;
+        } catch { /* Only the exact version in the ledger can resolve this. */ }
+        row.dispatchEvent(new CustomEvent("writing-withdrawn", {bubbles:true, detail:v.id}));
+        try {
+          let receipt = label + "已撤回。";
+          if (!confirmed) {
+            const fresh = await call("list");
+            const match = fresh.versions.find(item => item.id === v.id && item.number === v.number);
+            if (match?.withdrawn !== true) {
+              notice.textContent = label + "撤回未确认。请重新打开文字成果核对，未重发。";
+              return;
+            }
+            confirmed = true;
+            receipt = "已核对" + label + "已撤回，未重发。";
+          }
+          await open(() => true, receipt);
+        } catch {
+          notice.textContent = label + (confirmed ? "已撤回，显示未刷新。" : "撤回状态未确认。") +
+            "请重新打开文字成果核对，未重发。";
+        }
       });
     }
   }
@@ -1357,7 +1376,12 @@ function writingLibrary(card, editors) {
     });
   }
   library.addEventListener("toggle", () => { if (!library.open) preview.replaceChildren(); });
-  card.addEventListener("writing-withdrawn", () => { preview.replaceChildren(); });
+  card.addEventListener("writing-withdrawn", event => {
+    serial++;
+    output.replaceChildren();
+    for (const [task, {item}] of chosen) if (item.id === event.detail) chosen.delete(task);
+    clearPair();
+  });
   field.oninput = () => { serial++; output.replaceChildren(); preview.replaceChildren(); };
   async function find(page=1, snapshot) {
     const stamp = ++serial;
