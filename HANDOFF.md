@@ -1627,6 +1627,12 @@ Chromium 延迟 File.arrayBuffer 后改动来源再改回，修复前捕获了�
 
 关联原需求 02,03,04,14,30,33,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-15e / 32d · 引用笔记与别名重试
+
+同表单手动重试复用编号，变更后另存须再确认。核验原始来源、类型、内容及候选词，返回已修订或已撤回现状，无自动重发。兼容无编号旧调用，关闭表单后须先查记录。test_v4_notes、retrieval、goals 与 C2/C7/C9 共 36 项通过，含并发、换源拒绝与退出不复活。Chromium v4_documents 模拟已写入但回执丢失，重试只见一条，JS 语法通过。
+
+关联原需求 03,07,09,14,15,30,37，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 20cf912736abfb8a6946b31c26977a158fb76955。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 15、32 资料引用新增记录和别名建议的同类断线风险。
+上一笔已回读提交 b598371c5a54944c88f9f6c0c04560fb1762a815。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。接续 39/45 目标历史查找。

@@ -186,8 +186,17 @@ def main():
             expect(page.locator("#connection")).to_contain_text("请先填写")
             assert panel.locator("[data-note-status]").count() == 0
             panel.get_by_label("已核实来源、类型与内容并同意长期保存").check()
+            def lose_note(route):
+                assert route.request.post_data_json["args"]["operation"] == "record"
+                assert route.fetch().ok
+                route.abort()
+
+            page.route("**/api", lose_note, times=1)
             click("保存我的记录")
-            panel.locator("[data-note-status=active]").wait_for()
+            expect(page.locator("#connection")).to_contain_text("记录保存未确认")
+            expect(panel.get_by_label("我的记录", exact=True)).to_have_value("一种暂定解释")
+            click("保存我的记录")
+            expect(panel.locator("[data-note-status=active]")).to_have_count(1)
             page.reload()
             library = panel.locator("#documentIndex")
             page.locator("#workbenchMenu").get_by_role("button", name="资料目录", exact=True).press("Enter")

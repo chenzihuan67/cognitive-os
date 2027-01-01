@@ -1537,6 +1537,7 @@ async function documentsPanel(list) {
     const alias = input(hints, "候选别名");
     if (hit.location.line) parent.append(hints);
     const confirmed = input(parent, "已核实来源、类型与内容并同意长期保存", "checkbox");
+    let pendingNote;
     button(parent, "保存我的记录", async () => {
       if (!confirmed.checked || !content.value.trim()) {
         status.textContent = "请先填写自己的记录，并确认来源和记录类型。";
@@ -1549,9 +1550,24 @@ async function documentsPanel(list) {
       }
       const fields = hint ? {operation:"suggest_alias", term:term.value.trim(), alias:alias.value.trim()}
         : {operation:"record"};
-      await request("sourceNote", {...fields, task:hit.task, index:hit.index,
+      const payload = {...fields, task:hit.task, index:hit.index,
         input_hash:hit.input_hash, artifact_digest:hit.artifact_digest, kind:kind.value,
-        content:content.value.trim(), confirmed:true});
+        content:content.value.trim(), confirmed:true};
+      const decision = JSON.stringify(payload);
+      if (pendingNote && pendingNote.decision !== decision &&
+          !confirm("上次保存未确认，修改后继续可能另存一条记录。确认使用新编号？")) return;
+      if (pendingNote?.decision !== decision)
+        pendingNote = {decision, request:crypto.randomUUID().replaceAll("-", "")};
+      const controls = [kind, content, term, alias, confirmed];
+      for (const field of controls) field.disabled = true;
+      try {
+        await request("sourceNote", {...payload, request:pendingNote.request});
+      } catch {
+        status.textContent = "记录保存未确认，未自动重发。原样重试不会重复保存。离开此表单后请先核对记录。";
+        return;
+      } finally {
+        for (const field of controls) field.disabled = false;
+      }
       await reload();
     });
   }

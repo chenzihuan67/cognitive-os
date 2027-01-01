@@ -35,6 +35,31 @@ class OwnerNotes(unittest.TestCase):
     def post(self, args):
         return self.app.local_request("sourceNote", args)
 
+    def test_note_request_binds_original_and_never_revives(self):
+        args = dict(self.prepare(body="IR ranking 信息检索".encode()), request="4"*32)
+        for bad in (None, False, "a"*31, "F"*32):
+            with self.assertRaises(ValueError):
+                self.post(dict(args, request=bad))
+        with ThreadPoolExecutor(2) as pool:
+            first, second = pool.map(self.post, (args, args))
+        self.assertEqual(first, second)
+        alias = dict(args, operation="suggest_alias", term="信息检索", alias="IR")
+        other = dict(self.prepare(request="e"*32), request=args["request"])
+        for changed in (alias, other, dict(args, kind="fact"), dict(args, content="different")):
+            with self.assertRaises(PermissionError):
+                self.post(changed)
+        alias["request"] = "5"*32
+        rule = self.post(alias)
+        self.assertEqual(rule, self.post(alias))
+        changed = self.post(dict(operation="revise", id=first["id"], expected=first["entry_digest"],
+                                 confirmed=True, content="revision", reason="correction"))
+        self.assertEqual(changed, self.post(args))
+        for note, payload in ((changed, args), (rule, alias)):
+            final = self.post(dict(operation="status", id=note["id"], expected=note["entry_digest"],
+                                   new_status="retracted", reason="withdrawn", confirmed=True))
+            self.assertEqual(final, self.post(payload))
+        self.assertEqual(len(self.post(dict(operation="list"))["notes"]), 2)
+
     def test_explicit_review_no_implicit_promotion_no_remote(self):
         args = self.prepare()
         self.assertEqual(self.post(dict(operation="list"))["notes"], [])

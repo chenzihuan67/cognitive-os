@@ -32,6 +32,10 @@ def _record_path(path, entry_id):
     return _store_dir(path) / (entry_id + ".json")
 
 
+class _EntryExists(ValueError):
+    pass
+
+
 def _write_record(path, entry_id, record, *, expected=None, parent=None, peer=None):
     raw = json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     target = _record_path(path, entry_id)
@@ -50,7 +54,7 @@ def _write_record(path, entry_id, record, *, expected=None, parent=None, peer=No
             if read_entry(path, entry_id)["entry_digest"] != expected:
                 raise PermissionError("stale entry update")
         elif target.exists() or target.is_symlink():
-            raise ValueError("entry already exists")
+            raise _EntryExists("entry already exists")
         with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as stream:
             stream.write(raw)
             stream.flush()
@@ -203,7 +207,7 @@ def _revise(path, item, args, *, feedback=None, goal=None):
 
 def record_entry(path, *, kind, content, source_ref, status="active",
                  task_id=None, artifact_digest=None, contradicts=(), supersedes=None,
-                 confirmed=False, citation=None, retrieval=None):
+                 confirmed=False, citation=None, retrieval=None, request=None):
     """Record a typed cognitive entry. Promoting to fact or abstract_experience requires confirmed=True."""
     if kind not in KINDS:
         raise ValueError("unsupported cognitive kind")
@@ -237,7 +241,12 @@ def record_entry(path, *, kind, content, source_ref, status="active",
     for cid in contradict_list:
         read_entry(path, cid)
 
-    entry_id = uuid4().hex
+    if request is not None:
+        if confirmed is not True or not citation or type(request) is not str or not re.fullmatch("[0-9a-f]{32}", request):
+            raise ValueError("invalid cited note request")
+        entry_id = digest(b"cited-note-request-v1:" + request.encode())[:32]
+    else:
+        entry_id = uuid4().hex
     body = {
         "id": entry_id,
         "kind": kind,
@@ -255,7 +264,20 @@ def record_entry(path, *, kind, content, source_ref, status="active",
         body["citation"] = citation
     if retrieval is not None:
         body["retrieval"] = retrieval
-    return _write_record(path, entry_id, _seal(body))
+    try:
+        return _write_record(path, entry_id, _seal(body))
+    except _EntryExists:
+        if request is None:
+            raise
+        existing = read_entry(path, entry_id)
+        first = existing["entry_digest"]
+        if existing.get("edits"):
+            first = existing["edits"][0]["previous"]
+        elif existing.get("status_history"):
+            first = existing["status_history"][0]["digest"]
+        if _seal(dict(body, created_ns=existing["created_ns"]))["entry_digest"] != first:
+            raise PermissionError("note request already bound to another decision")
+        return existing
 
 
 def transition_status(path, entry_id, *, new_status, reason, confirmed, expected=None, peer=None):
@@ -821,7 +843,9 @@ def command(path, args):
         return dict(hits=hits, backend=backend, automatic_application=False, claim_truth_verified=False)
     if op in ("record", "suggest_alias"):
         _fields(args, "task", "index", "input_hash", "artifact_digest", "kind", "content", "confirmed",
-                *(("term", "alias") if op == "suggest_alias" else ()))
+                *(("term", "alias") if op == "suggest_alias" else ()), optional=("request",))
+        if "request" in args and args["request"] is None:
+            raise ValueError("missing note request")
         if args["confirmed"] is not True or args["kind"] not in ("interpretation", "opinion", "fact"):
             raise PermissionError("explicit decision required")
         task = args["task"]
@@ -835,7 +859,7 @@ def command(path, args):
                 raise PermissionError("only interpretive suggestions from text")
             rule = dict(term=args["term"], alias=args["alias"])
             _terms(rule, result["original"])
-        return record_entry(path, retrieval=rule, task_id=task, artifact_digest=result["artifact_digest"],
+        return record_entry(path, retrieval=rule, request=args.get("request"), task_id=task, artifact_digest=result["artifact_digest"],
                             source_ref=result["source_label"], kind=args["kind"], content=args["content"],
                             confirmed=True, citation={**ref, "version": result["version"],
                                                       "content_digest": result["content_digest"],
