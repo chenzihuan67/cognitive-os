@@ -530,6 +530,43 @@ class ReviewPermissionsArchiveAndCleanup(SyntheticInstallFixture):
         retry = installation.execute(self.core, self.ready_install("15" * 16)["task"], self.source)
         self.assertEqual(retry["state"], "review")
 
+    def test_archive_rejects_missing_permission_after_decision_until_explicit_reconciliation(self):
+        from cognitive_os import instance_archive
+        staged = installation.execute(self.core, self.ready_install("18"*16)["task"], self.source)
+        key = staged["task"]
+        receipt = staged["receipt_digest"]
+        model = self.manifest["model"]
+        installation.review(self.core, key, attempt=staged["attempt"], receipt_digest=receipt,
+                            accept=True, confirmed=True)
+
+        def decide(allowed, expected):
+            return installation.set_permission(self.core, key, model=model, receipt_digest=receipt,
+                                               allowed=allowed, confirmed=True, expected_permission=expected)
+
+        def reject(name):
+            package = self.root / name
+            with self.assertRaises(ValueError):
+                instance_archive.build(self.config.parent, package)
+            self.assertFalse(package.exists())
+
+        with patch.object(installation, "_write_plain_replace", side_effect=OSError), self.assertRaises(OSError):
+            decide(True, None)
+        revision = installation.inspect(self.core.path, key)["permission_revision"]
+        self.assertIsNotNone(revision)
+        self.assertFalse(installation.permissions(self.core.path))
+        reject("missing-directory")
+        with self.assertRaises(PermissionError):
+            decide(False, None)
+        decide(False, revision)
+        self.assertFalse(installation.permissions(self.core.path)[model]["allowed"])
+        self.assertTrue(instance_archive.build(self.config.parent, self.root / "reconciled"))
+        file = installation.permission_path(self.core.path, model)
+        data = file.read_bytes()
+        file.unlink()
+        reject("missing-revocation")
+        file.write_bytes(data)
+        self.assertTrue(instance_archive.build(self.config.parent, self.root / "complete"))
+
     def test_cold_backup_and_restore_validates_install_receipts_staged_and_permissions(self):
         from cognitive_os import instance_archive
         reviewed = installation.execute(self.core, self.ready_install("16" * 16)["task"], self.source)

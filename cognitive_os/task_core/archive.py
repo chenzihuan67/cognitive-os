@@ -226,9 +226,14 @@ def validate_install_permissions(db, path):
     from . import installation
     from ..vault_candidate import plain
     perm_dir = path.parent / "install-v1" / "permissions"
-    if not perm_dir.exists() and not perm_dir.is_symlink():
-        return
-    checked_dir = plain(perm_dir)
-    require(checked_dir.is_dir())
-    for entry in sorted(checked_dir.iterdir()):
-        installation.verify_permission_file(db, path, entry)
+    # Every journaled decision needs its latest file, including revocations.
+    # Legacy files can predate journaling and still undergo the normal checks.
+    pending = {row[0] for row in db.execute(
+        "SELECT DISTINCT kind FROM events WHERE kind GLOB 'model_permission_*'")}
+    if perm_dir.exists() or perm_dir.is_symlink():
+        checked_dir = plain(perm_dir)
+        require(checked_dir.is_dir())
+        for entry in sorted(checked_dir.iterdir()):
+            record = installation.verify_permission_file(db, path, entry)
+            pending.discard(installation._permission_kind(record["model"]))
+    require(not pending)
