@@ -119,11 +119,12 @@ def _tool_specs(allow_cpu_submit):
         },
         {
             "name": "task_core_performance",
-            "description": "Read observed telemetry. With task, return only its latest attempts and total count. Alternatively supply resource and metric for whole-device probe history, using next_before as exclusive before. Task GPU use and cost are unknown.",
+            "description": "Read observed telemetry. Use devices=true for recorded GPU names, next_after as exclusive after. With task, return only its latest attempts and total count. Alternatively supply resource and metric for whole-device probe history, using next_before as exclusive before. Task GPU use and cost are unknown.",
             "inputSchema": {
                 "type": "object",
                 "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 200},
                                "task": {"type": "string"}, "resource": {"type": "string"},
+                               "devices": {"type": "boolean"}, "after": {"type": "string"},
                                "metric": {"type": "string"}, "before": {"type": "integer", "minimum": 1}},
                 "additionalProperties": False,
             },
@@ -271,9 +272,11 @@ class TaskCoreMCPServer:
 
         @fastmcp_app.tool()
         def task_core_performance(limit: int = 50, task: str | None = None, resource: str | None = None,
-                                  metric: str | None = None, before: int | None = None) -> dict:
+                                  metric: str | None = None, before: int | None = None,
+                                  devices: bool | None = None, after: str | None = None) -> dict:
             args = {"limit": limit}
-            for key, value in (("task", task), ("resource", resource), ("metric", metric), ("before", before)):
+            for key, value in (("task", task), ("resource", resource), ("metric", metric), ("before", before),
+                               ("devices", devices), ("after", after)):
                 if value is not None:
                     args[key] = value
             return self.call_tool("task_core_performance", args)

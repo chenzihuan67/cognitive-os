@@ -92,16 +92,54 @@ def recent_runs(db, limit, *, task=None):
     return runs
 
 
-def device_series(path, *, resource, metric, limit=50, before=None):
-    """Page through recorded probes. A missing metric is not a zero or a failed probe."""
-    integer(limit, 1, 200)
-    if (type(resource) is not str or not resource.isprintable() or not 7 <= len(resource) <= 167
-            or type(metric) is not str or metric not in performance.GPU_UNITS):
-        raise ValueError("invalid device metric")
+def _device_name(resource):
+    if type(resource) is not str or not resource.isprintable() or not 7 <= len(resource) <= 167:
+        raise ValueError("invalid device resource")
     prefix, sep, name = resource[4:].partition(":")
     if (not resource.startswith("gpu:") or not sep or not 1 <= len(name) <= 160
             or prefix not in {str(i) for i in range(performance.MAX_GPUS)}):
         raise ValueError("invalid device name")
+    return name
+
+
+def device_directory(path, *, limit=50, after=None):
+    """Discover recorded slot/name pairs outside the recent metrics window, on demand."""
+    integer(limit, 1, 200)
+    if after is not None:
+        _device_name(after)
+    target = plain(path.with_name("performance-v1.sqlite3"))
+    if not target.is_file() or target.stat().st_nlink != 1:
+        raise ValueError("device store unavailable")
+    now = int(time.time())
+    with closing(sqlite3.connect(target.as_uri() + "?mode=ro", uri=True, timeout=.15)) as db:
+        db.execute("PRAGMA trusted_schema=OFF")
+        db.row_factory = sqlite3.Row
+        db.execute("BEGIN")
+        if db.execute("PRAGMA user_version").fetchone()[0] != performance.VERSION:
+            raise ValueError("unknown device store")
+        rows = db.execute("""SELECT o.resource, min(o.label) AS first_name, max(o.label) AS last_name,
+                                    max(o.stamp) AS latest
+                             FROM observations o JOIN probes p ON p.stamp=o.stamp
+                             WHERE p.status='ok' AND o.source='nvidia-smi' AND o.stamp BETWEEN ? AND ?
+                               AND o.resource > ?
+                             GROUP BY o.resource ORDER BY o.resource LIMIT ?""",
+                          (now-performance.RETENTION, now, after or "", limit+1)).fetchall()
+    devices = []
+    for row in rows[:limit]:
+        if not row["first_name"] == row["last_name"] == _device_name(row["resource"]):
+            raise ValueError("inconsistent device label")
+        integer(row["latest"], 1, 2**53-1)
+        devices.append(dict(resource=row["resource"], latest=row["latest"]))
+    return dict(schema=SCHEMA, scope="whole_device", devices=devices,
+                next_after=devices[-1]["resource"] if len(rows) > limit else None)
+
+
+def device_series(path, *, resource, metric, limit=50, before=None):
+    """Page through recorded probes. A missing metric is not a zero or a failed probe."""
+    integer(limit, 1, 200)
+    if type(metric) is not str or metric not in performance.GPU_UNITS:
+        raise ValueError("invalid device metric")
+    name = _device_name(resource)
     now = int(time.time())
     if before is not None:
         integer(before, 1, 2**53 - 1)
@@ -137,6 +175,14 @@ def device_series(path, *, resource, metric, limit=50, before=None):
 
 def request(path, args):
     """The optional task scope returns its attempts only, without device observations."""
+    if type(args) is dict and "devices" in args:
+        if (args["devices"] is not True or set(args) - {"devices", "limit", "after"}
+                or "after" in args and args["after"] is None):
+            raise ValueError("invalid device listing")
+        try:
+            return device_directory(path, limit=args.get("limit", 50), after=args.get("after"))
+        except (OSError, sqlite3.Error) as exc:
+            raise ValueError("device directory unavailable") from exc
     if type(args) is dict and "resource" in args:
         if ("metric" not in args or set(args) - {"resource", "metric", "limit", "before"}
                 or "before" in args and args["before"] is None):

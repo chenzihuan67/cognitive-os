@@ -482,10 +482,10 @@ function deviceHistory(panel, gpu) {
     details.append(past);
   }
   const resources = new Set([...groups.keys(), ...history.map(r => r.resource)]);
-  if (resources.size) {
+  if (resources.size || gpu.latest) {
     const query = el("details", "");
     query.append(el("summary", "按设备查单项历史"),
-      el("small", "从上方读数选择设备，按序号和名称匹配，无法识别同名同槽换卡。查询七天内已有采样，每次最多 12 个时刻。间隔可能不均，未记录的时刻不补值。"));
+      el("small", "从最近读数或七天目录选择设备。按序号和名称匹配，无法识别同名同槽换卡。查询七天内已有采样，每次最多 12 个时刻。间隔可能不均，未记录的时刻不补值。"));
     const resource = options(query, "历史采样设备", Object.fromEntries([...resources].map(r => [r,r])));
     const metric = options(query, "历史采样指标", fields);
     resource.style.maxWidth = metric.style.maxWidth = "100%";
@@ -522,7 +522,51 @@ function deviceHistory(panel, gpu) {
         if (version === stamp) output.textContent = "未能核对该指标，请检查采样库并重查。";
       }
     }
-    button(query, "查询最近采样", () => load());
+    const directory = el("div", "", "row");
+    directory.setAttribute("aria-live", "polite");
+    const historyStart = el("div", "");
+    function updateStart() {
+      historyStart.replaceChildren();
+      const last = Number(resource.selectedOptions[0]?.dataset.latest);
+      if (Number.isSafeInteger(last) && last > 0) {
+        historyStart.append(el("small", "目录中最近有记录的时间 " + new Date(last*1000).toLocaleString() +
+          "。所选指标在该时刻可能缺测。"));
+        button(historyStart, "从该设备最后记录往前查", () => load(last+1));
+      }
+    }
+    resource.addEventListener("change", updateStart);
+    async function discover(after) {
+      try {
+        const data = await request("performanceQuery", {devices:true, limit:32, after});
+        if (!query.isConnected || data.scope !== "whole_device") return;
+        for (const item of data.devices) {
+          let option = [...resource.options].find(o => o.value === item.resource);
+          if (!option) {
+            option = el("option", item.resource);
+            option.value = item.resource;
+            resource.append(option);
+          }
+          option.dataset.latest = String(item.latest);
+        }
+        updateStart();
+        directory.replaceChildren(el("small", "本次读到 " + data.devices.length +
+          " 个设备名称，已更新上方选项。历史记录不代表设备当前在线。"));
+        if (data.next_after) button(directory, "继续读取设备目录", () => discover(data.next_after));
+        if (resource.options.length && query.open && details.open) resource.focus();
+      } catch {
+        directory.textContent = "无法读取设备目录，请检查采样库。";
+      }
+    }
+    button(query, "读取七天设备目录", () => discover());
+    query.append(directory);
+    button(query, "查询最近采样", () => {
+      if (!resource.value) {
+        output.textContent = "请先读取设备目录并选择有记录的设备。";
+        return;
+      }
+      return load();
+    });
+    query.append(historyStart);
     query.append(output);
     details.append(query);
   }

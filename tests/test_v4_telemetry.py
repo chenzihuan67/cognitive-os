@@ -47,6 +47,30 @@ class Telemetry(unittest.TestCase):
         self.assertEqual(len(gpu["observations"]), 1)
         self.assertFalse(gpu["current"])
 
+    def test_device_directory_includes_older_observed_slots_without_triggering_a_probe(self):
+        self.stamp = self.now - 90
+        self.meter.collect_once()
+        self.device.update(index=1, name="other:device")
+        for _ in range(30):
+            self.stamp += 1
+            self.meter.collect_once()
+        self.assertNotIn("gpu:0:synthetic", {r["resource"] for r in self.gpu()["observations"]})
+        def listing(**args):
+            return self.app.local_request("performanceQuery", dict(devices=True, **args))
+        first = listing(limit=1)
+        self.assertEqual(first["devices"], [dict(resource="gpu:0:synthetic", latest=self.now-90)])
+        self.assertEqual(first["next_after"], "gpu:0:synthetic")
+        last = listing(after=first["next_after"])
+        self.assertEqual(last["devices"], [dict(resource="gpu:1:other:device", latest=self.stamp)])
+        self.assertIsNone(last["next_after"])
+        for invalid in (dict(after=None), dict(after="invalid"), dict(limit=True), dict(task="one"), dict(metric="gpu.power")):
+            with self.assertRaises(ValueError):
+                listing(**invalid)
+        with self.meter.db() as db:
+            db.execute("UPDATE observations SET label='wrong' WHERE stamp=?", (self.stamp,))
+        with self.assertRaises(ValueError):
+            listing()
+
     def test_device_series_probe_pages_keep_gaps_and_zero(self):
         self.meter.collect_once()
         self.stamp += 1

@@ -2419,6 +2419,12 @@ Ollama 下载注入提交前故障，旧实现重开实测 admitted。新增 Cor
 
 关联原需求 02,16,23,25,27,30,33,34,37,43，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-44k / 26k · 七天设备目录与历史定位
+
+此前设备一旦离开最近 50 条指标，界面就无法选择。现按需查已记录的槽位和名称，目录分页，可从该设备最后记录时刻向前查。工作台和 MCP 共用只读查询，不触发采样，不将整卡读数归到任务。test_v4_telemetry、test_task_mcp、test_v4_mcp_client 共 18 项通过，保留 lifespan 注解警告。tests_browser.task_core_workbench 在 320 像素键盘找到旧设备并核对合成 7.5 W，真实显卡未验。
+
+关联原需求 24,26,29,31,33,34,36，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 8a4ef843f220595015d3eec62a0d07474fc5e07d。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续修复分设备性能查询只能选择最近 50 条观察中设备的缺口。
+上一笔已回读提交 be7e460527e4a21eeb8763ccf6550a270c8982d9。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续复核性能查询时钟边界、连续翻页及主工作台交互缺口。

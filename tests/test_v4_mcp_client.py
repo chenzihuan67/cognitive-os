@@ -42,6 +42,8 @@ class OfficialClient(unittest.TestCase):
             result = await app.call_tool("task_core_performance", query)
             self.assertEqual(json.loads(result[0].text), self.app.local_request("performanceQuery", query))
             self.assertEqual(json.loads(result[0].text)["samples"][0]["value"], 0)
+            directory = await app.call_tool("task_core_performance", dict(devices=True))
+            self.assertEqual(json.loads(directory[0].text), self.app.local_request("performanceQuery", dict(devices=True)))
             ref = dict(revision_ref="1"*40)
             package = server.call_tool("task_core_handoff", ref)
             built = await app.call_tool("task_core_handoff", ref)

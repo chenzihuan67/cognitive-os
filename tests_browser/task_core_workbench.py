@@ -119,6 +119,17 @@ def main():
                     details.get_by_text("功耗 · 有读数 0/12 次采样", exact=False).wait_for()
                     assert not details.locator("em").count()
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                    stamp -= 3600
+                    sample["devices"] = [dict(index=2, name="earlier", power_w=7.5)]
+                    meter.collect_once()
+                    assert resource.locator("option").count() == 2
+                    details.get_by_role("button", name="读取七天设备目录").press("Enter")
+                    resource.locator("option").nth(2).wait_for(state="attached")
+                    assert resource.evaluate("node => node === document.activeElement")
+                    resource.select_option("gpu:2:earlier")
+                    details.get_by_role("button", name="从该设备最后记录往前查").press("Enter")
+                    details.get_by_text("功耗 · 有读数 1/1 次采样 · 本页最低 7.5 W，最高 7.5 W").wait_for()
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                     page.set_viewport_size({"width":1280, "height":800})
                     page.wait_for_selector("text=提交差值计算", timeout=10000)
                     inputs = page.locator("#workspaceRows input")
