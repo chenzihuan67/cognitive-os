@@ -2005,6 +2005,12 @@ test_v4_png_text 在固定 OCR 环境 5 项通过，调用仓库原有三份合�
 
 关联原需求 01,06,07,08,09,10,15,19,42,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-30m / 58h · 中日文候选界面与复开
+
+[A10](docs/research/E3-WINDOWS-3090-HANDOFF-A10.md) 补 --ocr-join-cjk，授权前展示语言和空格策略，预览对照原始识别行、核对后拟收录文字，重开无 OCR 许可仍可检索和复查原始行。固定 OCR 环境 test_v4_lab 和 test_v4_png_text 共 11 项通过。Chromium v4_cjk、v4_png_text 各三进程、320px 通过。仅三份合成单行的路径验证，不推断一般文档精度。
+
+关联原需求 01,06,07,08,09,10,15,19,33,34,42,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 e81421ecda79ebe152d9a2817fa33e55155bb149。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 30/58 宿主显式选项及原始候选对照。
+上一笔已回读提交 64c284c2ca671021a01ab747906222ce91302a20。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 60 R23 独立副本验证 R22 后改动，排查遗漏的原件和冷恢复路径。

@@ -35,7 +35,7 @@ class Lab(unittest.TestCase):
             self.assertFalse(self.lab.exists())
 
     def test_incomplete_ocr_offer_creates_nothing(self):
-        for opts in (dict(trusted_png=("0"*64, "eng", "1"*64)), dict(ocr_data=self.root)):
+        for opts in (dict(join_cjk=True), dict(trusted_png=("0"*64, "eng", "1"*64)), dict(ocr_data=self.root)):
             with self.assertRaises(ValueError), serve(self.lab, create=True, butler=False, **opts):
                 self.fail("incomplete offer")
             self.assertFalse(self.lab.exists())

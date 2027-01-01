@@ -1763,14 +1763,21 @@ async function documentsPanel(list) {
   const {documents, png_offered:pngOffered, pdf_offered:pdfOffered, docx_offered:docxOffered, xlsx_offered:xlsxOffered} = await post({operation:"list", summary:true});
   function locationName(location) {
     if (location.kind === "ocr_candidate") return "OCR 候选 · " + location.language +
+      (location.spacing ? " · 已按参考核对空格" : "") +
       " · 行 " + location.line + " · 原图像素框 " + location.bbox.join(", ");
     if (location.sheet) return "工作表 " + location.sheet + " · 行 " + location.row;
     if (location.block) return "正文块 " + location.block + (location.row ? " · 表格行 " + location.row : " · 段落");
     if (location.page) return "第 " + location.page + " 页";
     return location.record ? "记录 " + location.record : "行 " + location.line;
   }
-  function showUnits(parent, units, name) {
-    const append = (where, unit) => where.append(el("p", locationName(unit.location) + " · " + unit.text));
+  function showUnits(parent, units, name, rawLines) {
+    const append = (where, unit) => {
+      if (unit.location.spacing && rawLines) {
+        where.append(el("small", locationName(unit.location)),
+          el("small", "原始识别行"), el("pre", rawLines[unit.location.line-1].text),
+          el("small", "核对空格后拟收录"), el("pre", unit.text));
+      } else where.append(el("p", locationName(unit.location) + " · " + unit.text));
+    };
     if (units.length <= 20) {
       for (const unit of units) append(parent, unit);
       return;
@@ -2111,6 +2118,8 @@ async function documentsPanel(list) {
           input_hash:m.input_hash, artifact_digest:m.artifact_digest});
         evidence.textContent = "原件 SHA-256 " + citation.content_digest + " · " +
           (Array.isArray(citation.original) ? JSON.stringify(citation.original) : citation.original);
+        if (citation.ocr_raw !== undefined)
+          evidence.append(el("small", "原始识别行"), el("pre", citation.ocr_raw));
         if (m.retention === "long_term") {
           offerSample(evidence, m, citation);
           checkCitation(evidence, m, citation);
@@ -3490,6 +3499,8 @@ async function documentsPanel(list) {
     row.append(el("strong", doc.source_label + " · " + doc.version + " · " + modes[doc.retention]),
       el("small", (labels[doc.state] || doc.state) + " · " + task.slice(0,8)));
     if (doc.kind === "png") row.append(el("small", "PNG · OCR 候选只供辅助核对，不证明内容属实。"));
+    if (doc.ocr_reference) row.append(el("small", "语言 " + doc.ocr_reference.language +
+      (doc.ocr_reference.spacing ? " · 可按独立参考核对中日文空格，保留原始行。" : " · 只核对原始行。")));
     if (doc.refused_digest) {
       if (!doc.parser_rejected) row.append(el("small", "本人已拒收，结果不参与检索或学习。"));
       if (doc.originals_cleared) {
@@ -3555,7 +3566,7 @@ async function documentsPanel(list) {
             el("strong", matched ? "候选文字与独立转录一致，请对照原图核实。" :
               "没有可核对的文字或与独立转录不符，不能收录。"));
         }
-        showUnits(preview, item.units, "解析预览");
+        showUnits(preview, item.units, "解析预览", item.png_evidence?.result.lines);
         if (item.units.length > 20) preview.append(el("small", "验收或拒绝针对这份资料的全部结果，请独立核对完整原件。"));
         button(preview, "收起解析预览", () => preview.replaceChildren());
         const count = input(preview, "独立核对条数", "number");

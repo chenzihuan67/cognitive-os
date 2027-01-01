@@ -72,13 +72,13 @@ def document_offers(specs):
 
 
 @contextmanager
-def serve(root, *, create, butler, documents=(), trusted_png=None, ocr_data=None):
-    if (trusted_png is None) != (ocr_data is None):
+def serve(root, *, create, butler, documents=(), trusted_png=None, ocr_data=None, join_cjk=False):
+    if (trusted_png is None) != (ocr_data is None) or join_cjk and trusted_png is None:
         raise ValueError("请同时提供 PNG、语言、参考转录摘要和固定语言包目录")
     offer = None
     if trusted_png is not None:
         from cognitive_os.task_core.png_text import Offer
-        offer = Offer(*trusted_png, directory=ocr_data)
+        offer = Offer(*trusted_png, directory=ocr_data, join_cjk=join_cjk)
     offers = document_offers(documents)
     revision = base_revision()
     directory = prepare(root, create=create, revision=revision)
@@ -114,10 +114,13 @@ def main():
     parser.add_argument("--trusted-png", nargs=3, metavar=("PNG_SHA256", "LANG", "TRANSCRIPT_SHA256"),
                         help="one approved synthetic PNG and independent LF-separated line digest")
     parser.add_argument("--ocr-data", type=Path, help="absolute path to qualified public language data")
+    parser.add_argument("--ocr-join-cjk", action="store_true",
+                        help="compare a second CJK spacing candidate with the exact independent digest")
     args = parser.parse_args()
     try:
         with serve(args.new or args.reopen, create=args.new is not None, butler=args.butler,
-                   documents=args.trusted_document, trusted_png=args.trusted_png, ocr_data=args.ocr_data) as url:
+                   documents=args.trusted_document, trusted_png=args.trusted_png, ocr_data=args.ocr_data,
+                   join_cjk=args.ocr_join_cjk) as url:
             print("仅限获准合成资料。实例保留在磁盘。不要分享会话链接。", flush=True)
             print(url, flush=True)
             input("按回车退出，已派发计算可能继续至结束。")

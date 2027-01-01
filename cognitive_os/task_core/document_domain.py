@@ -306,6 +306,8 @@ def read_record(db, path, row, spec):
                 retention=body.get("retention", "long_term"), source_label=body.get("source_label", "inline_sample"),
                 version=body.get("version", "v1"), originals_cleared=bool(proof) and not pending,
                 clearance_pending=pending, input_hash=spec["input_hash"], pin=parser_pin(body["kind"]))
+    if info["kind"] == "png":
+        info["ocr_reference"] = _reader("png").checked_reference(body["ocr_reference"])
     if row["state"] in ("queued", "waiting_resource"):
         grant = db.execute("SELECT node,pin,valid_until,fingerprint FROM grants WHERE task=? AND revision=?",
                            (task, row["revision"])).fetchone()
