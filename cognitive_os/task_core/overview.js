@@ -5803,15 +5803,32 @@ function ownerSessionPanel(list, state, project, card = el("article", "", "card"
     try {
       const data = await call({session:state.session, ...(check ?
         {operation:"handoff_check", package_digest:value} : {operation:"handoff_summary"})});
-      if (!data.read_only || (check && (!data.verified || data.package_digest !== value))) throw Error();
+      if (data.read_only !== true || !/^[a-f0-9]{64}$/.test(data.package_digest) ||
+          !/^[a-f0-9]{40}$/.test(data.revision_ref) ||
+          (check && (data.verified !== true || data.revision_verified !== true || data.package_digest !== value)))
+        throw Error();
+      const counts = el("div", "", "row");
+      let previous;
+      function refreshCounts(snapshot) {
+        const keys = ["completed_count", "needs_review", "needs_stop_verification", "expired_tasks",
+                      "needs_authorization", "blocked_dependencies", "resumable_tasks"];
+        if (!keys.every(k => Number.isSafeInteger(snapshot[k]) && snapshot[k] >= 0)) throw Error();
+        const changed = previous && keys.some(k => snapshot[k] !== previous[k]);
+        counts.replaceChildren(
+          el("small", "已完成 " + snapshot.completed_count + " · 待验收 " + snapshot.needs_review +
+            " · 待确认停止 " + snapshot.needs_stop_verification + " · 已过期 " + snapshot.expired_tasks),
+          el("small", "待授权 " + snapshot.needs_authorization + " · 依赖未满足 " + snapshot.blocked_dependencies +
+            " · 续领候选 " + snapshot.resumable_tasks + "（仍需核对权限、资源和预算）"));
+        if (changed) counts.append(el("strong", "账本摘要未变，下载前复核发现分类计数有变化。" +
+          (previous.resumable_tasks === snapshot.resumable_tasks ? "" : "续领候选从 " +
+          previous.resumable_tasks + " 项变为 " + snapshot.resumable_tasks + " 项。") + "请核对时限和程序版本。"));
+        previous = snapshot;
+      }
+      refreshCounts(data);
       token.value = data.package_digest;
       result.append(el("strong", check ? "本次核对一致" : "当前默认包"),
         el("small", "宿主版本 " + data.revision_ref),
-        el("small", "摘要 " + data.package_digest),
-        el("small", "已完成 " + data.completed_count + " · 待验收 " + data.needs_review +
-          " · 待确认停止 " + data.needs_stop_verification + " · 已过期 " + data.expired_tasks),
-        el("small", "待授权 " + data.needs_authorization + " · 依赖未满足 " + data.blocked_dependencies +
-          " · 续领候选 " + data.resumable_tasks + "（仍需核对权限、资源和预算）"));
+        el("small", "摘要 " + data.package_digest), counts);
       if (data.unresolved) result.append(el("small", "存在未决状态，请先核对任务和清场记录。"));
       result.append(el("small", "仅保存 64 位摘要。重开后粘贴核对，不包含任务内容、执行授权或备份。"));
       {
@@ -5864,10 +5881,11 @@ function ownerSessionPanel(list, state, project, card = el("article", "", "card"
         try {
           const digest = data.package_digest;
           const now = await call({operation:"handoff_check", session:state.session, package_digest:digest});
-          if (!now.read_only || !now.verified || !now.revision_verified || now.package_digest !== digest ||
+          if (now.read_only !== true || now.verified !== true || now.revision_verified !== true || now.package_digest !== digest ||
               now.revision_ref !== data.revision_ref || token.value !== digest || !/^[a-f0-9]{64}$/.test(digest))
             throw Error();
           const link = el("a", "");
+          refreshCounts(now);
           const url = URL.createObjectURL(new Blob([digest], {type:"text/plain"}));
           link.href = url;
           link.download = "handoff-" + digest.slice(0,12) + ".txt";

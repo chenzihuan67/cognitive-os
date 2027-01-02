@@ -54,6 +54,19 @@ def main():
             token.fill(saved)
             click("核对已有摘要")
             expect(panel).to_contain_text("本次核对一致")
+            with patch.object(local, "pin", return_value="0"*64):
+                with page.expect_download() as stale:
+                    click("下载接力摘要")
+                assert stale.value.path().read_bytes() == saved.encode()
+                expect(panel).to_contain_text("续领候选从 4 项变为 0 项")
+                expect(panel).to_contain_text("待授权 4")
+                expect(panel).not_to_contain_text("续领候选 4")
+            with page.expect_download() as refreshed:
+                click("下载接力摘要")
+            assert refreshed.value.path().read_bytes() == saved.encode()
+            expect(panel).to_contain_text("续领候选从 0 项变为 4 项")
+            expect(panel).to_contain_text("待授权 0")
+            assert owner._current is None and page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             token.fill("0"*64)
             expect(panel).not_to_contain_text("本次核对一致")
             click("核对已有摘要")
