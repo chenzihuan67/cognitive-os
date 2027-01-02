@@ -107,6 +107,28 @@ def main():
                 add_goal("核对版本")
                 expect(content).to_have_value("另一版")
                 expect(page.locator("#workspaceRows")).to_contain_text("未带入其修订输入")
+                panel.get_by_text("找回第 3 版记录的未保存修订").click()
+                stale = panel.get_by_label("基于第 3 版的修订草稿")
+                expect(stale).to_have_value("不得自动移到另一版")
+                assert stale.evaluate("node => node.readOnly")
+                press("定位修订依据的第 3 版")
+                assert page.evaluate("document.activeElement.textContent") == merged
+                panel.get_by_text("修订我的记录", exact=True).click()
+                content.fill("只保留这次新输入")
+                reason.fill("最新理由")
+                add_goal("核对多份草稿")
+                expect(content).to_have_value("只保留这次新输入")
+                expect(reason).to_have_value("最新理由")
+                panel.get_by_text("找回第 3 版记录的未保存修订").click()
+                expect(stale).to_have_value("不得自动移到另一版")
+                page.once("dialog", lambda d: d.dismiss())
+                press("清空这份修订草稿")
+                expect(stale).to_have_count(1)
+                page.once("dialog", lambda d: d.accept())
+                press("清空这份修订草稿")
+                expect(stale).to_have_count(0)
+                expect(content).to_have_value("只保留这次新输入")
+                assert env.post(operation="list")["notes"][0]["content"] == "另一版"
                 current, = env.post(operation="list")["notes"]
                 mixed = "第一行\r\n第二行\r第三行"
                 visible = "第一行\n第二行\n第三行"
@@ -142,6 +164,26 @@ def main():
                 assert saved["content"] == mixed and saved["edits"][-1]["restored_from"] == 5
                 refresh.press("Enter")
                 expect(page.locator("#workspaceRows")).not_to_contain_text("保留了同一版的本页输入")
+                expect(content).to_have_value(visible)
+                panel.get_by_text("修订我的记录", exact=True).click()
+                content.fill("冲突后仍需找回")
+                reason.fill("本地理由")
+                changed = env.post(operation="revise", id=note["id"], expected=saved["entry_digest"],
+                                   confirmed=True, content="新版本", reason="另一页替换")
+                confirm.check()
+                press("保存修订")
+                expect(panel.get_by_role("button", name="保留草稿并核对最新版本")).to_be_visible()
+                add_goal("核对失联修订")
+                panel.get_by_text("找回第 7 版记录的未保存修订").click()
+                conflict = panel.get_by_label("基于第 7 版的修订草稿")
+                expect(conflict).to_have_value("冲突后仍需找回")
+                expect(panel).to_contain_text("草稿理由 · 本地理由")
+                env.post(operation="status", id=note["id"], expected=changed["entry_digest"],
+                         new_status="retracted", reason="已停用", confirmed=True)
+                add_goal("核对停用")
+                expect(conflict).to_have_count(0)
+                expect(content).to_have_count(0)
+                expect(panel).not_to_contain_text("草稿理由 · 本地理由")
             finally:
                 browser.close()
     finally:

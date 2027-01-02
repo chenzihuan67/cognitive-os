@@ -4223,6 +4223,39 @@ async function documentsPanel(list, revisions) {
         timeline.push({note, label:"第 " + (index+1) + " 版旧正文", text:edit.content,
           target:history.lastElementChild.previousElementSibling},
           {note, label:"修订至第 " + (index+2) + " 版的理由", text:edit.reason, target:history.lastElementChild});
+        if (note.status === "active") {
+          const key = "note:" + note.id + ":" + edit.previous;
+          const draft = revisions.get(note.id);
+          const stale = draft?.digest === edit.previous ? draft : revisions.get(key);
+          if (stale?.digest === edit.previous) {
+            const prior = history.lastElementChild.previousElementSibling;
+            const box = el("details", "");
+            const version = index + 1;
+            box.append(el("summary", "找回第 " + version + " 版记录的未保存修订"),
+              el("small", "记录已变化，未带入其修订输入。以下仅在本页只读保留，刷新页面或停用记录后清空。"));
+            const copy = el("textarea", "");
+            copy.readOnly = true;
+            copy.rows = 5;
+            copy.style.maxWidth = "100%";
+            copy.setAttribute("aria-label", "基于第 " + version + " 版的修订草稿");
+            copy.value = stale.body;
+            box.append(copy, el("p", "草稿理由 · " + (stale.reason || "未填写")));
+            if (stale.restore) box.append(el("small", "当时选中恢复第 " + stale.restore + " 版正文。"));
+            button(box, "定位修订依据的第 " + version + " 版", () => {
+              history.open = true;
+              focusSection(prior);
+            });
+            button(box, "清空这份修订草稿", () => {
+              if (!window.confirm("清空本页这一份正文和理由？已保存的记录不变。")) return;
+              revisionChecks.delete(copy);
+              box.remove();
+              focusSection(row);
+            });
+            revisionChecks.set(copy, () => ({...stale, id:key}));
+            revisions.delete(stale.id);
+            row.append(box);
+          }
+        }
         if (edit.restored_from) history.append(el("small", "第 " + (index + 2) + " 版正文恢复自第 " + edit.restored_from + " 版"));
         if (edit.feedback) {
           const archive = el("details", "");
@@ -4293,12 +4326,13 @@ async function documentsPanel(list, revisions) {
       const conflict = el("div", "", "row");
       conflict.setAttribute("aria-live", "polite");
       let base = note;
+      let draftBase = note;
       let restore = null;
       const origin = el("small", "");
       const displayed = text => text.replace(/\r\n?/g, "\n");
       revisionChecks.set(content, () => {
-        if (!restore && content.value === displayed(note.content) && !reason.value) return null;
-        return {id:note.id, digest:base?.entry_digest, body:content.value, reason:reason.value, restore};
+        if (!restore && content.value === displayed(draftBase.content) && !reason.value) return null;
+        return {id:note.id, digest:draftBase.entry_digest, body:content.value, reason:reason.value, restore};
       });
       const pending = revisions.get(note.id);
       if (pending && pending.digest === note.entry_digest) {
@@ -4403,6 +4437,7 @@ async function documentsPanel(list, revisions) {
             });
           });
           base = latest;
+          draftBase = latest;
           restore = null;
           origin.textContent = "";
           content.focus();
