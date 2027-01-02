@@ -14,6 +14,22 @@ class Catalog(SyntheticInstallFixture):
     def submit(self, number, model):
         return install.submit_catalog(self.core, f"{number:032x}", model, self.until)
 
+    def test_candidate_checks_bound_manifest_and_current_installer(self):
+        from cognitive_os.task_core import handoff
+        item = self.ready_install("a"*32)
+        path = self.core.path
+        package = handoff.build_package(path, revision_ref="a"*40)
+        self.assertNotIn(self.manifest["model"], json.dumps(package))
+        self.assertEqual(handoff.verify_package(path, package)["resumable_tasks"], [item["task"]])
+        with patch.object(install, "manifest_pin", return_value="0"*64):
+            status = handoff.verify_package(path, package)
+            self.assertEqual(status["resumable_tasks"], [])
+            self.assertEqual(status["needs_authorization"], [item["task"]])
+        self.assertEqual(handoff.build_package(path, revision_ref="a"*40), package)
+        install.manifest_path(path, item["manifest_hash"]).write_bytes(b"changed")
+        with self.assertRaises(ValueError):
+            handoff.verify_package(path, package)
+
     def test_locate_catalog_binds_original_even_after_cancellation_and_replacement(self):
         model = install.SYNTHETIC_CATALOG[0][0]
         def locate(**changes):

@@ -3139,6 +3139,12 @@ offline_terminal 增加显式 --task-history，单条模式保持原边界。固
 
 关联原需求 02,06,07,10,16,17,23,25,30,31,37,43,44,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-23ab / 25ag · 合成安装候选核对清单和程序
+
+复现安装程序版本变化后授权未同步却仍列为候选。将安装原单读取提取成同一事务可用的入口，封包与复核时验证绑定清单、节点和程序版本。程序变化改列待授权，清单损坏拒绝核对，不把模型名和清单写入包。tests.test_v4_queue、tests.test_task_install_writes、tests.test_v4_handoff、tests.test_a5_handoff 共 39 项和 JS 412 项通过。仅限隔离合成安装，未核验实际下载来源或真实模型许可。
+
+关联原需求 02,07,16,20,21,23,25,30,31,37,43,44,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 84d8a21a8373e69f087ba80e0890920bfedef0e9。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 23/25 合成安装候选清单和节点版本复查，跟踪 R34。
+上一笔已回读提交 c1f3d2929c22ca88961465a141c2adaddbd1e451。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 R34 回归汇总及接力下载时动态候选变化提示。

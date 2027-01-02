@@ -220,30 +220,36 @@ def inspect(path, task):
         raise ValueError("invalid task")
     with readonly(path) as db:
         row, spec = fetch(db, task)
-        if (row["workflow"] != FLOW or spec["workflow"] != FLOW or spec["capability"] != CAPABILITY
-                or spec["input_ref"] != spec["input_hash"] or spec["max_attempts"] != 1):
-            raise PermissionError("outside fixed install workflow")
-        data = _read_plain(manifest_path(path, spec["input_ref"]), spec["input_hash"])
-        manifest = json.loads(data)
-        if encode_manifest(manifest) != data:
-            raise ValueError("invalid manifest")
-        info = dict(task=task, state=row["state"], attempt=row["current_attempt"],
-                    revision=row["revision"], fingerprint=row["fingerprint"],
-                    deadline=spec["deadline"], manifest=manifest,
-                    manifest_hash=spec["input_hash"], pin=manifest_pin(data))
-        if row["revision"]:
-            grant = db.execute("SELECT node,pin,valid_until,fingerprint FROM grants WHERE task=? AND revision=?",
-                               (task, row["revision"])).fetchone()
-            if not grant or grant["node"] != NODE or grant["fingerprint"] != row["fingerprint"]:
-                raise ValueError("invalid grant")
-            info.update(approved_pin=grant["pin"], until=grant["valid_until"])
-        if row["state"] in ("review", "accepted"):
-            artifact = Core._artifact(db, task, row)
-            if artifact["artifact_ref"] != info["attempt"]:
-                raise ValueError("invalid install receipt")
-            _read_plain(receipt_path(path, info["attempt"]), artifact["digest"])
-            info.update(receipt_digest=artifact["digest"], permission_revision=_decision(db, manifest["model"]))
-        return info
+        return read_record(db, path, row, spec)
+
+
+def read_record(db, path, row, spec):
+    """Inspect the bound manifest and grant in the caller's existing snapshot."""
+    task = row["id"]
+    if (row["workflow"] != FLOW or spec["workflow"] != FLOW or spec["capability"] != CAPABILITY
+            or spec["input_ref"] != spec["input_hash"] or spec["max_attempts"] != 1):
+        raise PermissionError("outside fixed install workflow")
+    data = _read_plain(manifest_path(path, spec["input_ref"]), spec["input_hash"])
+    manifest = json.loads(data)
+    if encode_manifest(manifest) != data:
+        raise ValueError("invalid manifest")
+    info = dict(task=task, state=row["state"], attempt=row["current_attempt"],
+                revision=row["revision"], fingerprint=row["fingerprint"],
+                deadline=spec["deadline"], manifest=manifest,
+                manifest_hash=spec["input_hash"], pin=manifest_pin(data))
+    if row["revision"]:
+        grant = db.execute("SELECT node,pin,valid_until,fingerprint FROM grants WHERE task=? AND revision=?",
+                           (task, row["revision"])).fetchone()
+        if not grant or grant["node"] != NODE or grant["fingerprint"] != row["fingerprint"]:
+            raise ValueError("invalid grant")
+        info.update(approved_pin=grant["pin"], until=grant["valid_until"])
+    if row["state"] in ("review", "accepted"):
+        artifact = Core._artifact(db, task, row)
+        if artifact["artifact_ref"] != info["attempt"]:
+            raise ValueError("invalid install receipt")
+        _read_plain(receipt_path(path, info["attempt"]), artifact["digest"])
+        info.update(receipt_digest=artifact["digest"], permission_revision=_decision(db, manifest["model"]))
+    return info
 
 
 def submit(core, request_id, manifest, deadline):

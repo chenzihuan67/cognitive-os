@@ -140,6 +140,11 @@ def _snapshot(path, *, revision_ref, blockers, next_step):
                     doc = document_domain.read_record(db, path, row, spec)
                     if doc["approved_pin"] != doc["pin"]:
                         action = "needs_authorization"
+                if (action == "resumable_tasks" and row["workflow"] == installation.FLOW
+                        and spec["capability"] == installation.CAPABILITY):
+                    install = installation.read_record(db, path, row, spec)
+                    if install["approved_pin"] != install["pin"]:
+                        action = "needs_authorization"
                 actions[action].append(row["id"])
                 pending_pool.append({
                     "task": row["id"],
