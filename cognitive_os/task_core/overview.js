@@ -4295,8 +4295,9 @@ async function documentsPanel(list, revisions) {
       let base = note;
       let restore = null;
       const origin = el("small", "");
+      const displayed = text => text.replace(/\r\n?/g, "\n");
       revisionChecks.set(content, () => {
-        if (content.value === note.content && !reason.value) return null;
+        if (!restore && content.value === displayed(note.content) && !reason.value) return null;
         return {id:note.id, digest:base?.entry_digest, body:content.value, reason:reason.value, restore};
       });
       const pending = revisions.get(note.id);
@@ -4323,7 +4324,8 @@ async function documentsPanel(list, revisions) {
             status.textContent = "请先选旧版。记录已变化时请保留草稿并刷新。";
             return;
           }
-          if (content.value !== note.content && !window.confirm("替换未保存的修订正文？")) return;
+          if ((restore || content.value !== displayed(note.content) || reason.value) &&
+              !window.confirm("替换未保存的修订正文并清空理由？")) return;
           restore = Number(choice.value.slice(1));
           content.value = edits[restore-1].content;
           reason.value = "";
@@ -4334,8 +4336,9 @@ async function documentsPanel(list, revisions) {
       }
       for (const field of [content, reason]) field.addEventListener("input", () => { confirm.checked = false; });
       button(form, "保存修订", async () => {
+        const restoring = restore && base === note && content.value === displayed(edits[restore-1].content);
         if (!base || !confirm.checked || !reason.value.trim() || !content.value.trim() ||
-            content.value.trim() === base.content) {
+            (!restoring && content.value.trim() === displayed(base.content))) {
           status.textContent = base ? "请修改正文、填写修订理由并确认。" : "请先核对最新版本。";
           return;
         }
@@ -4344,7 +4347,7 @@ async function documentsPanel(list, revisions) {
         const body = content.value.trim();
         const why = reason.value.trim();
         try {
-          const revision = restore && base === note && body === edits[restore-1].content
+          const revision = restoring
             ? {operation:"restore_note", target:restore} : {operation:"revise", content:body};
           await request("sourceNote", {...revision, id:note.id, expected, reason:why, confirmed:true});
           if (content.value.trim() === body && reason.value.trim() === why) {
@@ -4377,7 +4380,7 @@ async function documentsPanel(list, revisions) {
           conflict.append(proposal);
           button(conflict, "预览分开修改的合并结果", () => {
             const currentDraft = content.value;
-            const merged = separatedEdits(original, latest.content, currentDraft.trim());
+            const merged = separatedEdits(displayed(original), displayed(latest.content), currentDraft.trim());
             proposal.replaceChildren();
             if (merged === null) {
               proposal.textContent = "未找到可以分开处理的两处修改，或结果超过 16 KiB。请手动核对。";

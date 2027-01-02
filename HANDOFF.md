@@ -3163,6 +3163,12 @@ offline_terminal 增加显式 --task-history，单条模式保持原边界。固
 
 关联原需求 02,07,16,23,25,26,30,31,32,33,34,36,37,43,44,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-33k · 记录旧版精确恢复多行正文
+
+浏览器会统一 CR、CRLF 和 LF。比较草稿与分开修改时统一显示换行，未改动的旧版恢复仍按原版号交由后端保真处理。只改理由不生成修订，已有理由时载入旧版须确认。混合换行第 5 版与全 LF 第 6 版外观相同，经目标登记重绘后恢复，第 7 版正文逐字等于第 5 版且来源版号正确。tests.test_v4_notes 与 tests.test_v4_retrieval 共 39 项、JS 412 项、tests_browser.v4_note_merge 和 tests_browser.v4_documents 通过。手工改写仍按浏览器换行提交。
+
+关联原需求 03,06,07,08,09,14,15,32,33,34,37,44,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 910191baa3faa2d1a5fc86e27e76db43b705a88e。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 33 记录多行正文与旧版精确恢复，保护并发改版时本页修订草稿。
+上一笔已回读提交 de405adcd0b10cc453ec08ac18c3b5e4e9ff63ec。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 33 并发改版重绘时保留可找回的旧修订输入。

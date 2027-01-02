@@ -107,6 +107,41 @@ def main():
                 add_goal("核对版本")
                 expect(content).to_have_value("另一版")
                 expect(page.locator("#workspaceRows")).to_contain_text("未带入其修订输入")
+                current, = env.post(operation="list")["notes"]
+                mixed = "第一行\r\n第二行\r第三行"
+                visible = "第一行\n第二行\n第三行"
+                original = env.post(operation="revise", id=note["id"], expected=current["entry_digest"],
+                                    confirmed=True, content=mixed, reason="混合换行")
+                page.reload()
+                panel.get_by_text("修订我的记录", exact=True).click()
+                expect(content).to_have_value(visible)
+                reason.fill("只改理由不应改变换行")
+                confirm.check()
+                press("保存修订")
+                expect(page.get_by_text("请修改正文、填写修订理由并确认。", exact=True)).to_be_visible()
+                assert env.post(operation="list")["notes"][0]["entry_digest"] == original["entry_digest"]
+                env.post(operation="revise", id=note["id"], expected=original["entry_digest"],
+                         confirmed=True, content=visible, reason="外部换行")
+                page.reload()
+                panel.get_by_text("修订我的记录", exact=True).click()
+                panel.get_by_label("记录旧版正文").select_option("v5")
+                reason.fill("尚未提交")
+                page.once("dialog", lambda d: d.dismiss())
+                press("载入旧版正文")
+                expect(reason).to_have_value("尚未提交")
+                page.once("dialog", lambda d: d.accept())
+                press("载入旧版正文")
+                expect(reason).to_have_value("")
+                add_goal("核对旧版换行")
+                expect(panel).to_contain_text("正在恢复第 5 版正文")
+                reason.fill("恢复混合换行")
+                confirm.check()
+                press("保存修订")
+                expect(panel).to_contain_text("修订历史 · 当前第 7 版")
+                saved, = env.post(operation="list")["notes"]
+                assert saved["content"] == mixed and saved["edits"][-1]["restored_from"] == 5
+                refresh.press("Enter")
+                expect(page.locator("#workspaceRows")).not_to_contain_text("保留了同一版的本页输入")
             finally:
                 browser.close()
     finally:
