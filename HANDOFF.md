@@ -3121,6 +3121,12 @@ R30 的 v4_cleanup_history 在复查时失败，独立复现接力包也失败�
 
 关联原需求 02,03,06,07,10,12,14,17,37,44,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-20k / 18k · 后台任务通知与状态补丁分验，校准协议复查说明
+
+固定官方 SDK 解析六种 task_updated 与三种 task_notification。按会话、后台任务、事件三项绑定，仅输出状态、类型与可选用量。缺身份、混用 killed 和 stopped 或不完整用量均拒绝。离线 CLI 不打开输出文件，不认定停止、交付或主任务完成。复跑固定 Codex v2 schema 57 条，其中 30 条异常，修正复查说明旧计数。tests.test_v4_terminal、tests.test_v4_offline_receipts 共 33 项，preflight 2 项和双官方探针通过。未启动真实客户端或接入外部账号。
+
+关联原需求 07,16,18,23,25,26,30,31,36,37,42,44,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 26aa83ef3ab4ca39434c59264190665ff450be51。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 20 Claude Code SDK 后台任务通知与状态补丁离线区分，跟踪 R34。
+上一笔已回读提交 4ef23f3f46903aa2f6d65a85e5808f491f057ff4。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 20 后台任务进度计数与诊断界限，跟踪 R34 全组回归。

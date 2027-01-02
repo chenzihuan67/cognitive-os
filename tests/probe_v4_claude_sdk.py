@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from cognitive_os.task_core.offline_receipts import CLAUDE_REVISION
 from tests.test_v4_offline_receipts import claude_fixture, claude_identified, claude_metered, encode
 
-from tests.test_v4_terminal import ASSISTANT_ERRORS, claude_assistant, claude_budget, claude_terminal, claude_deferred, claude_limit
+from tests.test_v4_terminal import background, ASSISTANT_ERRORS, claude_assistant, claude_budget, claude_terminal, claude_deferred, claude_limit
 
 FILES = {
     "_errors.py": "3ea0d39326f9cd3b4789e4fcebb2573a55ee2c403d0dac9bfe1a4d06c9bd7a4b",
@@ -32,6 +32,17 @@ assert summary.model_usage["fixture"]["cacheReadInputTokens"] == 12
 assert summary.model_usage["fixture"]["webSearchRequests"] == 0
 from typing import get_args
 from sdk.types import AssistantMessageError
+from sdk.types import TaskUpdatedMessage, TaskNotificationMessage, TaskUpdatedStatus, TaskNotificationStatus, TERMINAL_TASK_STATUSES
+tasks = failures[-9:]
+del failures[-9:]
+assert tuple(t.status for t in tasks[:6]) == get_args(TaskUpdatedStatus)
+assert tuple(t.status for t in tasks[6:]) == get_args(TaskNotificationStatus)
+assert TERMINAL_TASK_STATUSES == {"completed", "failed", "killed", "stopped"}
+for i, t in enumerate(tasks):
+    assert isinstance(t, TaskUpdatedMessage if i < 6 else TaskNotificationMessage)
+    assert (t.task_id, t.session_id, t.uuid) == ("private-task", "private-session", "private-event")
+    if i >= 6:
+        assert t.usage == dict(total_tokens=32, tool_uses=1, duration_ms=55)
 codes = get_args(AssistantMessageError)
 assert len(codes) == 6
 for code in reversed(codes):
@@ -76,7 +87,7 @@ def main(source):
                                                                   "max_turns", "completed", "api_error")] +
                                     [dict(claude_terminal("api_error"), api_error_status=529), claude_budget(), claude_deferred()] +
                                     [claude_limit(s) for s in ("allowed", "allowed_warning", "rejected")] +
-                                    [claude_assistant(code) for code in ASSISTANT_ERRORS]),
+                                    [claude_assistant(code) for code in ASSISTANT_ERRORS] + background()),
                        timeout=10, check=True)
     print("CLAUDE_SDK_FIXTURE_OK", CLAUDE_REVISION)
 

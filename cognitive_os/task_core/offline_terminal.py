@@ -167,6 +167,35 @@ def _limit_observation(event, binding):
     return values
 
 
+def _task_observation(event, binding):
+    """A background status, independent of the parent query and its receipt."""
+    require(set(binding) == {"protocol", "session_id", "event_id", "task_id"})
+    for key, field in (("session_id", "session_id"), ("event_id", "uuid"), ("task_id", "task_id")):
+        require(identifier(binding[key]) == event.get(field))
+    fields = {"type", "subtype", "uuid", "session_id", "task_id"}
+    if event.get("subtype") == "task_updated":
+        require(set(event) == fields | {"patch"})
+        patch = event["patch"]
+        require(type(patch) is dict and set(patch) == {"status"}
+                and patch["status"] in ("pending", "running", "paused", "completed", "failed", "killed"))
+        status = patch["status"]
+    else:
+        require(event.get("subtype") == "task_notification"
+                and set(event) - {"usage", "tool_use_id"} == fields | {"status", "output_file", "summary"}
+                and type(event["output_file"]) is str and type(event["summary"]) is str
+                and event["status"] in ("completed", "failed", "stopped"))
+        if event.get("tool_use_id") is not None:
+            identifier(event["tool_use_id"])
+        status = event["status"]
+    result = dict(subtype=event["subtype"], status=status,
+                  terminal=status in ("completed", "failed", "killed", "stopped"))
+    usage = event.get("usage")
+    if usage is not None:
+        require(type(usage) is dict and set(usage) == {"total_tokens", "duration_ms", "tool_uses"})
+        result["usage"] = {key: _nonnegative_int64(value) for key, value in usage.items()}
+    return result
+
+
 def diagnose(raw, expected_digest):
     check_hash(expected_digest)
     require(type(raw) is bytes and 0 < len(raw) <= LIMIT and digest(raw) == expected_digest)
@@ -179,6 +208,9 @@ def diagnose(raw, expected_digest):
     if protocol == "claude" and event.get("type") == "assistant":
         code = _assistant_observation(event, binding)
         revision, status, category = CLAUDE_REVISION, "observation", "assistant_error"
+    elif protocol == "claude" and event.get("type") == "system":
+        observation = _task_observation(event, binding)
+        revision, status, category = CLAUDE_REVISION, "observation", "background_task"
     elif protocol == "claude" and event.get("type") == "rate_limit_event":
         observation = _limit_observation(event, binding)
         revision, status, category = CLAUDE_REVISION, "observation", "session_rate_limit"
@@ -192,6 +224,8 @@ def diagnose(raw, expected_digest):
         report["reported_turn_kind"] = event["params"]["turn"]["error"]["codexErrorInfo"][category]["turnKind"]
     if category == "assistant_error":
         report["reported_error"] = code
+    if category == "background_task":
+        report["reported_task"] = observation
     if category == "session_rate_limit":
         report["reported_limit"] = observation
     if category == "budget_or_usage_limit":
@@ -202,7 +236,7 @@ def diagnose(raw, expected_digest):
 
 def main():
     import argparse
-    parser = argparse.ArgumentParser(description="核对离线异常终态、助理报错或会话限额观察，不确认停机、不重试、不切换账号。")
+    parser = argparse.ArgumentParser(description="核对离线异常终态、助理报错、后台任务或会话限额观察，不确认停机、不重试、不切换账号。")
     parser.add_argument("--digest", required=True)
     options = parser.parse_args()
     try:

@@ -84,7 +84,45 @@ def claude_assistant(code):
     return event
 
 
+def background():
+    base = dict(type="system", session_id="private-session", task_id="private-task", uuid="private-event")
+    return [dict(base, subtype="task_updated", patch={"status": value})
+            for value in ("pending", "running", "paused", "completed", "failed", "killed")] + [
+        dict(base, subtype="task_notification", output_file="private-file", summary="private-summary",
+             usage=dict(total_tokens=32, tool_uses=1, duration_ms=55), status=value)
+        for value in ("completed", "failed", "stopped")]
+
+
 class Terminal(unittest.TestCase):
+    def test_background_notification_and_patch_are_separate_observations(self):
+        binding = dict(protocol="claude", session_id="private-session", event_id="private-event", task_id="private-task")
+
+        def wrap(event, **changes):
+            return encode([dict(binding=dict(binding, **changes), event=event)])
+
+        for event in background():
+            report = check(wrap(event))
+            self.assertEqual((report["category"], report["status"], report["authority"]),
+                             ("background_task", "observation", "none"))
+            self.assertNotIn("private", json.dumps(report))
+            for key in ("automatic_retry", "text_accepted", "stop_verified", "delivery_verified"):
+                self.assertIs(report[key], False)
+            value = event.get("patch", event)["status"]
+            obs = report["reported_task"]
+            self.assertEqual(obs["status"], value)
+            self.assertEqual(obs.get("usage"), event.get("usage"))
+            self.assertEqual(obs["terminal"], value not in ("pending", "running", "paused"))
+            for field in ("session_id", "event_id", "task_id", "prompt_id"):
+                with self.assertRaises(ValueError):
+                    check(wrap(event, **{field:"wrong"}))
+        patch, notice = background()[0], background()[-1]
+        for item in (dict(patch, patch={"status":"stopped"}), dict(patch, patch={"end_time":0}),
+                     dict(patch, uuid=None), dict(patch, patch={"status":"running", "result":"bad"}),
+                     dict(notice, status="killed"), dict(notice, output_file=1), dict(notice, usage={}),
+                     *(dict(notice, usage=dict(notice["usage"], total_tokens=x)) for x in (True, -1, 2**63))):
+            with self.assertRaises(ValueError):
+                check(wrap(item))
+
     def test_assistant_errors_are_observations_even_with_end_turn(self):
         binding = dict(protocol="claude", session_id="session", prompt_id=PROMPT,
                        event_id="assistant-event", model="fixture")
