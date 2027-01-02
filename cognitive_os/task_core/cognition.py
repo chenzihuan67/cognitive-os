@@ -424,7 +424,7 @@ def _rule_source(path, item):
     return source, term, alias
 
 
-def _compare(path, item, *, focus=None, excluded=(), past_contexts=(), scopes=None):
+def _compare(path, item, *, focus=None, excluded=(), past_contexts=(), scopes=None, assess=None):
     """One local, explicit comparison. No edits to the index or future queries."""
     from . import document_domain as docs
     source, term, alias = _rule_source(path, item)
@@ -454,9 +454,11 @@ def _compare(path, item, *, focus=None, excluded=(), past_contexts=(), scopes=No
             if scopes is not None:
                 # Retain at most 21 matches per phrase and no source text.
                 if term not in text:
-                    for phrase, bucket in scopes.items():
-                        if len(bucket) <= 20 and phrase in text:
-                            bucket.append(identity)
+                    matched = [bucket for phrase, bucket in scopes.items() if len(bucket) <= 20 and phrase in text]
+                    if matched:
+                        priority = assess(example)
+                        for bucket in matched:
+                            bucket.append((identity, priority))
                 continue
             result = baseline if term in text else extra
             if len(result) < 21:
@@ -804,7 +806,7 @@ def _draft_check(training, tokens):
     return bayes, len(observed)
 
 
-def _classify(item, hits, labels, *, whole_words=False, validate_only=False, draft=None, explain=None):
+def _training(item, hits, labels, whole_words):
     from . import integer
     alias = item["retrieval"]["alias"].casefold()
 
@@ -834,25 +836,37 @@ def _classify(item, hits, labels, *, whole_words=False, validate_only=False, dra
     if min(positives, len(training) - positives) < 2:
         raise ValueError("need two examples of each class")
 
+    return training, documents, distinct, positives
+
+
+def _nearest(training, key, tokens, evidence=None, explain=None):
+    best = {True: 0, False: 0}
+    for ref, (sample, relevant) in training.items():
+        if key[0] == ref[0]:
+            continue
+        common = len(tokens & sample)
+        total = len(tokens) + len(sample) - common
+        score = common / total
+        if evidence is not None and common and score >= best[relevant]:
+            group = "relevant" if relevant else "unrelated"
+            if score > best[relevant]:
+                evidence[group] = []
+            evidence[group].append(dict(position=explain[ref], common=common, total=total))
+        best[relevant] = max(best[relevant], score)
+    if best[True] == best[False]:
+        return None
+    return best[True] > best[False]
+
+
+def _classify(item, hits, labels, *, whole_words=False, validate_only=False, draft=None, explain=None):
+    alias = item["retrieval"]["alias"].casefold()
+
+    def features(text):
+        return _features(text, alias, whole_words)
+
+    training, documents, distinct, positives = _training(item, hits, labels, whole_words)
     if validate_only:
         return
-
-    def predict(key, tokens, evidence=None):
-        best = {True: 0, False: 0}
-        for ref, (sample, relevant) in training.items():
-            if key[0] == ref[0]:
-                continue
-            common, total = len(tokens & sample), len(tokens | sample)
-            score = common / total
-            if evidence is not None and common and score >= best[relevant]:
-                group = "relevant" if relevant else "unrelated"
-                if score > best[relevant]:
-                    evidence[group] = []
-                evidence[group].append(dict(position=explain[ref], common=common, total=total))
-            best[relevant] = max(best[relevant], score)
-        if best[True] == best[False]:
-            return None
-        return best[True] > best[False]
 
     if draft is not None:
         if (type(draft) is not str or not 1 <= len(draft) <= 1000 or alias not in draft.casefold()
@@ -864,7 +878,7 @@ def _classify(item, hits, labels, *, whole_words=False, validate_only=False, dra
         # Return counts, never the draft, feature strings or source text.
         explain = {key: pos for pos, key in enumerate(training)}
         neighbors = {}
-        nearest = predict((None, None), tokens, neighbors)
+        nearest = _nearest(training, (None, None), tokens, neighbors, explain)
         # Guard against incidental fragments in otherwise unrelated draft text.
         # A conservative editor policy, not a calibrated confidence estimate.
         enough = 4 * overlap >= len(tokens)
@@ -884,7 +898,7 @@ def _classify(item, hits, labels, *, whole_words=False, validate_only=False, dra
         # Only explain the outer comparison, never return original text
         # or task identifiers with the nested report.
         evidence = {} if explain is not None and key not in training else None
-        outcome = predict(key, tokens, evidence)
+        outcome = _nearest(training, key, tokens, evidence, explain)
         if key in training:
             truth = training[key][1]
             counts[_metric(outcome, truth)] += 1
@@ -988,6 +1002,12 @@ def _goal_phrases(content, alias):
     return choices
 
 
+def _priority(a, b):
+    if a is not None and a == b:
+        return None
+    return 0 if None not in (a, b) else 1 if a != b else 2
+
+
 def _next_example(path, item, args):
     """One owner-triggered query by committee. Never save an inferred label."""
     goal = read_entry(path, args["goal"])
@@ -1008,15 +1028,32 @@ def _next_example(path, item, args):
     if suggest:
         phrases = _goal_phrases(goal["content"], item["retrieval"]["alias"].casefold())
         scopes = {phrase: [] for phrase in phrases}
-        _compare(path, item, scopes=scopes, past_contexts=contexts,
+        alias = item["retrieval"]["alias"].casefold()
+        models = [_training(item, hits, labels, mode)[0] for mode in (False, True)]
+
+        def assess(text):
+            pairs = _features(text, alias, False)
+            if not pairs:
+                return None
+            # Training originals and duplicate feature sets were excluded before scoring.
+            return _priority(_nearest(models[0], (None, None), pairs),
+                             _nearest(models[1], (None, None), _features(text, alias, True)))
+
+        _compare(path, item, scopes=scopes, assess=assess, past_contexts=contexts,
                  excluded=prior | {h["content_digest"] for h in hits.values()})
         with inspection.selecting(path):
             for record in (item, goal):
                 if read_entry(path, record["id"])["entry_digest"] != record["entry_digest"]:
                     raise PermissionError("goal or interpretation changed")
-        options = [dict(focus=phrases[key], matches=len(rows), originals=len(set(rows)))
-                   for key, rows in scopes.items() if 0 < len(rows) <= 20]
-        options.sort(key=lambda opt: (-opt["originals"], opt["matches"], -len(opt["focus"])))
+        options = []
+        for key, rows in scopes.items():
+            eligible = [(source, priority) for source, priority in rows if priority is not None]
+            if eligible and len(rows) <= 20:
+                options.append(dict(focus=phrases[key], matches=len(rows), originals=len({v[0] for v in rows}),
+                                    eligible=len(eligible), eligible_originals=len({v[0] for v in eligible}),
+                                    disagreements=sum(priority == 0 for _, priority in eligible)))
+        options.sort(key=lambda opt: (-opt["eligible_originals"], -opt["disagreements"],
+                                      opt["matches"], -len(opt["focus"])))
         return dict(choices=options[:8], checked=len(scopes), broad=sum(len(v)>20 for v in scopes.values()),
                     automatic_application=False)
     # Keep all verified training examples even if they do not contain the
@@ -1042,9 +1079,9 @@ def _next_example(path, item, args):
         if not re.search(r"\w{2}", context) or focus.casefold() not in hit["text"].casefold():
             continue
         a, b = pairs[key], words[key]
-        if a is not None and a == b:
+        priority = _priority(a, b)
+        if priority is None:
             continue
-        priority = 0 if None not in (a, b) else 1 if a != b else 2
         choices.append((priority, hit["input_hash"], hit["index"], key))
     rank = 1
     if "rank" in args or "pool_digest" in args:

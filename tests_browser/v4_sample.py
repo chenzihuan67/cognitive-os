@@ -152,6 +152,8 @@ def main():
                 find_scope.click()
                 pick = panel.get_by_role("button", name="选用「zebra」 · 1 份原件，1 处")
                 expect(pick).to_be_visible()
+                expect(pick).to_contain_text("待复核 1 份 1 处，其中分歧 0 处")
+                expect(panel).to_contain_text("最多还能追加 16 条")
                 expect(focus).to_have_value("IR")
                 pick.press("Enter")
                 expect(focus).to_be_focused()

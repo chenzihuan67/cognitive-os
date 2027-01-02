@@ -4703,7 +4703,11 @@ async function documentsPanel(list, revisions) {
           row.append(reused);
           const next = el("details", "");
           next.append(el("summary", "按目标找待复核样本"), el("small",
-            "仅本次检查已验收的长期资料。选择有效目标，填写同时出现在目标与原文中的词。排除定义、历版训练原件和重复训练特征后，最多核对 20 处含该词的别名新命中。优先找双字和整词判断相反的未标注样本，其次找不确定的样本。推荐不写入记录，核对原件后可单独补标。"));
+            "仅本次检查已验收的长期资料。选择有效目标，填写同时出现在目标与原文中的词。排除定义、历版训练原件和重复训练特征后，最多核对 20 处含该词的别名新命中。优先找双字和整词判断相反的未标注样本，其次找不确定的样本。推荐不写入记录。"));
+          const capacity = Math.min(20 - selected.length, 32 - edits.length);
+          next.append(el("small", capacity > 0 ?
+            "受标注和修订上限约束，最多还能追加 " + capacity + " 条，每份原件只标一处。追加后会重新判断候选。" :
+            "已到标注或修订上限，只能核对，不能补标。"));
           const choices = {"":"请选择有效目标"};
           for (const g of goals) if (g.status === "active") choices[g.id] = g.content;
           const target = options(next, "复核目标", choices);
@@ -4818,11 +4822,12 @@ async function documentsPanel(list, revisions) {
                 goal:g.id, goal_digest:g.entry_digest});
               if (serial !== stamp) return;
               suggestion.replaceChildren(el("small", "核对 " + data.checked + " 个目标原词，" + data.broad +
-                " 个超过 20 处。最多检查前 64 个词串和相邻汉字对，跳过别名本身。优先列出覆盖原件较多的 8 个范围。命中不保证存在分歧。"));
+                " 个超过 20 处。最多检查前 64 个词串和相邻汉字对，跳过别名本身。仅列出有分歧或不确定样本的范围，按待复核原件数、分歧数优先列出前 8 个。选用后重新查找才会显示样本。"));
               if (!data.choices.length) suggestion.append(el("small", "没有合适的范围，请手填目标中的原词。"));
               for (const scope of data.choices) {
                 button(suggestion, "选用「" + scope.focus + "」 · " + scope.originals + " 份原件，" +
-                  scope.matches + " 处", async () => {
+                  scope.matches + " 处 · 待复核 " + scope.eligible_originals + " 份 " + scope.eligible +
+                  " 处，其中分歧 " + scope.disagreements + " 处", async () => {
                     if (serial !== stamp) return;
                     focus.value = scope.focus;
                     focus.dispatchEvent(new Event("input"));

@@ -669,7 +669,7 @@ class Retrieval(unittest.TestCase):
                        relevant="cat" in h["text"]) for h in sample["additional"]]
         saved = self.post(operation="save_alias", labels=labels, sample_digest=sample["sample_digest"],
                           reason="冻结", confirmed=True, **ref)
-        goal = self.post(operation="goal_create", content="检查 IR 的 cat 和 zebra 样本 unrelated", exit_rule="复核后停止",
+        goal = self.post(operation="goal_create", content="检查 IR 的 cat 和 zebra 样本 unrelated fresh", exit_rule="复核后停止",
                          reason="练习", confirmed=True)
         cmd = dict(operation="next_example", id=rule["id"], expected=saved["entry_digest"],
                    goal=goal["id"], goal_digest=goal["entry_digest"], focus="IR")
@@ -698,8 +698,13 @@ class Retrieval(unittest.TestCase):
             preview = self.post(**scopes)
             self.assertEqual(scan.call_count, 1)
         self.assertEqual(self.core.path.read_bytes(), before)
-        self.assertEqual(preview["choices"], [dict(focus="cat", matches=2, originals=2),
-                                               dict(focus="zebra", matches=1, originals=1)])
+        self.assertEqual(preview["choices"], [
+            dict(focus="cat", matches=2, originals=2, eligible=1, eligible_originals=1, disagreements=1),
+            dict(focus="zebra", matches=1, originals=1, eligible=1, eligible_originals=1, disagreements=0)])
+        for scope in preview["choices"]:
+            actual = self.post(**dict(cmd, focus=scope["focus"]))
+            self.assertEqual(scope["eligible"], actual["eligible"])
+        self.assertEqual(self.post(**dict(cmd, focus="fresh"))["eligible"], 0)
         self.assertEqual(preview["broad"], 1)
         self.assertFalse(preview["automatic_application"])
         self.assertNotIn("doglongalphas", str(preview))

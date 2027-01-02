@@ -3175,6 +3175,12 @@ offline_terminal 增加显式 --task-history，单条模式保持原边界。固
 
 关联原需求 02,03,06,07,09,14,15,32,33,34,37,44,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-34ah / 39z · 按实际待复核原件推荐目标原词
+
+一次扫描长期资料，排除历版训练和重复特征后对同一单元仅打分一次。优先待复核原件多、明确分歧多的范围，已一致和无有效上下文不列为候选。界面区分总命中、待复核、分歧及剩余补标上限，不自动写入。实测 cat 命中两份仅一份分歧，fresh 命中但无候选，建议数与逐个打开一致。retrieval、goals、notes 共 48 项，JS 412 项及 v4_sample、v4_nested_selection、v4_transfer Chromium 通过。检索小样本，无自动长期学习或生成模型迁移证明。
+
+关联原需求 03,04,06,07,09,10,11,13,14,15,26,33,34,44,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 020447db18704153c5f62bf8bb31cd3e2105cb53。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 34/39 目标内选样按实际可补标数量与分歧给出范围建议，保留本人确认。
+上一笔已回读提交 2f3eae2fbfb9a62534b06780ad4a281f74a15d7f。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 34/36 对比两版标注在独立原件上的草稿建议变化，区分超长跳过。
