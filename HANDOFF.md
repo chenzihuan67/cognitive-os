@@ -3133,6 +3133,12 @@ offline_terminal 增加显式 --task-history，单条模式保持原边界。固
 
 关联原需求 07,16,18,23,25,26,30,31,36,37,42,44,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-23aa / 25af · 资料候选复核原件和解析器
+
+复现待派发 CSV 在解析程序换版后仍被列为续领候选。现在同一账本快照核对原件、授权节点和当前解析器版本，换版改列待授权，恢复版本重新核对即可，清单摘要和账本不变。原件损坏拒绝核对。界面预先说明读取范围，不传正文，不替代执行时的二进制来源许可、依赖和预算检查。tests.test_v4_handoff、tests.test_a5_handoff、tests.test_v4_continuation 38 项，JS 412 项和 tests_browser.v4_session 通过。
+
+关联原需求 02,06,07,10,16,17,23,25,30,31,37,43,44,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 5edb0c7f4f0978359f0925ad504efa7b9ea52b3f。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 23/25 核对接力候选与接续原单，汇总 R34 独立回归。
+上一笔已回读提交 84d8a21a8373e69f087ba80e0890920bfedef0e9。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 23/25 合成安装候选清单和节点版本复查，跟踪 R34。

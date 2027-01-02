@@ -180,6 +180,28 @@ class CheckpointTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit()
 
+    def test_document_candidate_rechecks_parser_and_input_without_rewriting_package(self):
+        from unittest.mock import patch
+        from cognitive_os.task_core import document_domain as docs
+        self.core.workflow("owner", docs.FLOW, docs.PROJECT, docs.GOAL)
+        item = docs.submit(self.core, "a"*32, kind="csv", content_bytes=b"private-field,1", deadline=self.until)
+        task = item["task"]
+        docs.authorize(self.core, task, fingerprint=item["fingerprint"], pin=item["pin"],
+                       until=self.until, confirmed=True)
+        path = self.core.path
+        package = handoff.build_package(path, revision_ref="a"*40)
+        self.assertNotIn("private-field", str(package))
+        self.assertEqual(handoff.verify_package(path, package)["resumable_tasks"], [task])
+        with patch.object(docs, "parser_pin", return_value="f"*64):
+            result = handoff.check_local_package(path, revision_ref="a"*40, package_digest=package["package_digest"])
+            self.assertEqual(result["resumable_tasks"], [])
+            self.assertEqual(result["needs_authorization"], [self.task, task])
+            self.assertEqual(handoff.build_package(path, revision_ref="a"*40), package)
+        self.assertEqual(handoff.verify_package(path, package)["resumable_tasks"], [task])
+        docs._obj_path(path, "inputs", item["input_hash"]).write_bytes(b"changed")
+        with self.assertRaises((ValueError, PermissionError)):
+            handoff.verify_package(path, package)
+
     def test_resume_projection_is_read_only_and_expiry_is_live(self):
         from unittest.mock import patch
         pin = digest(b"node")

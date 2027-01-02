@@ -88,7 +88,7 @@ def _snapshot(path, *, revision_ref, blockers, next_step):
         from .nodes import budget_entries
         budget_entries(db)
         authority = authority_digest(db)
-        from . import archive, dialogue, installation, local, projects
+        from . import archive, dialogue, document_domain, installation, local, projects
         projects.verified_flows(db)
         @cache
         def catalog_permissions():
@@ -134,6 +134,12 @@ def _snapshot(path, *, revision_ref, blockers, next_step):
                 action = _next_action(db, row, spec, now, current_pin)
                 if action == "resumable_tasks" and row["workflow"] == dialogue.FLOW and not transferable(row):
                     action = "needs_authorization"
+                if action == "resumable_tasks" and row["workflow"] == document_domain.FLOW:
+                    # Re-read the bound envelope and parser grant in this snapshot.
+                    # A matching pin does not grant access to a host's binary offers.
+                    doc = document_domain.read_record(db, path, row, spec)
+                    if doc["approved_pin"] != doc["pin"]:
+                        action = "needs_authorization"
                 actions[action].append(row["id"])
                 pending_pool.append({
                     "task": row["id"],
