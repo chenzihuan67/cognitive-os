@@ -1047,6 +1047,17 @@ class Retrieval(unittest.TestCase):
         reverse = self.post(**dict(comparison, evaluation=[second, independent]))
         self.assertEqual(pair["cases"], result["cases"] + [dict(before="correct", after="correct")])
         self.assertEqual(reverse["cases"], pair["cases"][::-1])
+        self.assertEqual(reverse["editor"]["cases"], pair["editor"]["cases"][::-1])
+        self.assertEqual(result["editor"], dict(gained=1, lost=0, skipped=0,
+                                                cases=[dict(before="uncertain", after="correct")]))
+        self.assertEqual(opposite["editor"]["cases"], [dict(before="uncertain", after="false_positive")])
+        self.accept("long_editor", "IR untouchedlong " + "文"*1001)
+        large, = docs.search(self.core.path, "untouchedlong")
+        extra = dict(relevant=True, **{k: large[k] for k in ("task", "index", "artifact_digest")})
+        mixed = self.post(**dict(comparison, evaluation=[extra, independent]))
+        self.assertEqual(mixed["editor"]["cases"], [dict(before=None, after=None)] + result["editor"]["cases"])
+        self.assertEqual(mixed["editor"]["skipped"], 1)
+        self.assertNotIn("untouchedlong", str(mixed))
         self.assertNotIn("测量", str(pair))
         for bad in (dict(confirmed=1), dict(previous=rule["entry_digest"]), dict(evaluation=None),
                     dict(evaluation=[labels[0]]), dict(expected=saved["entry_digest"])):

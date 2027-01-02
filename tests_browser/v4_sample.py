@@ -246,6 +246,8 @@ def main():
                 expect(panel).to_contain_text("上一版用 4 条标注")
                 expect(panel).to_contain_text("当前版用 5 条标注")
                 expect(panel).to_contain_text("同批 1 份中，转为正确 0 份，不再正确 0 份")
+                expect(panel).to_contain_text("草稿建议另计 · 转为正确")
+                expect(panel).to_contain_text("草稿建议 · 上一版")
                 locate = panel.get_by_role("button", name="查看对比原文", exact=False)
                 locate.focus()
                 locate.press("Enter")

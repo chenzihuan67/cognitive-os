@@ -753,17 +753,23 @@ def _compare_versions(path, item, args):
         counts = score["results"][method]
         summary = dict(training=len(labels), selected=method,
                        **{k: counts[k] for k in ("correct", "missed", "false_positive", "uncertain")})
-        return summary, [case[method] for case in score["cases"]]
+        return summary, [case[method] for case in score["cases"]], [case.get("advice") for case in score["cases"]]
 
-    (after, new), (before, old) = (measure(*sample) for sample in samples)
+    (after, new, new_advice), (before, old, old_advice) = (measure(*sample) for sample in samples)
     if read_entry(path, item["id"])["entry_digest"] != item["entry_digest"]:
         raise PermissionError("suggestion changed")
     cases = [dict(before=a, after=b) for a, b in zip(old, new, strict=True)]
-    return dict(before=before, after=after, evaluated=len(evaluation), automatic_application=False,
-                cases=cases,
-                gained=sum(c["after"] == "correct" and c["before"] != "correct" for c in cases),
-                lost=sum(c["before"] == "correct" and c["after"] != "correct" for c in cases))
+    # Judge the editor separately. Long passages are outside the editor contract
+    # for both versions and must not count as uncertain advice.
+    advice = [dict(before=a, after=b) for a, b in zip(old_advice, new_advice, strict=True)]
 
+    def changes(rows):
+        return dict(cases=rows,
+                    gained=sum(c["after"] == "correct" and c["before"] != "correct" for c in rows),
+                    lost=sum(c["before"] == "correct" and c["after"] != "correct" for c in rows))
+
+    return dict(before=before, after=after, evaluated=len(evaluation), automatic_application=False,
+                editor=dict(skipped=old_advice.count(None), **changes(advice)), **changes(cases))
 
 
 def _evaluation_report(item, evaluation, score):

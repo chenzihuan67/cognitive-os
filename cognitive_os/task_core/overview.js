@@ -3774,7 +3774,11 @@ async function documentsPanel(list, revisions) {
               }
               comparison.append(el("p", "同批 " + change.evaluated + " 份中，转为正确 " + change.gained +
                 " 份，不再正确 " + change.lost + " 份。仅代表本批样本，反复据此调整会影响独立性。"));
-              if (change.cases.length !== reviewed.length) throw Error();
+              const editor = change.editor;
+              if (change.cases.length !== reviewed.length || editor.cases.length !== reviewed.length ||
+                  editor.skipped !== score.editor_skipped) throw Error();
+              comparison.append(el("p", "草稿建议另计 · 转为正确 " + editor.gained + " 份，不再正确 " +
+                editor.lost + " 份，超过 1000 字跳过 " + editor.skipped + " 份。"));
               const names = {correct:"正确", missed:"漏掉", false_positive:"误中", uncertain:"不确定"};
               for (const [i, {before, after}] of change.cases.entries()) {
                 const {hit, control} = reviewed[i];
@@ -3783,6 +3787,14 @@ async function documentsPanel(list, revisions) {
                 const title = hit.source_label + " · " + hit.version + " · " + locationName(hit.location);
                 const row = el("div", "", "row");
                 row.append(el("small", title + " · 上一版" + names[before] + "，当前版" + names[after]));
+                const advice = editor.cases[i];
+                if (advice.after !== (score.cases[i].advice ?? null) ||
+                    (advice.before === null) !== (advice.after === null)) throw Error();
+                if (advice.after === null) row.append(el("small", "草稿建议 · 两版均跳过长原文"));
+                else {
+                  if (!Object.hasOwn(names, advice.before) || !Object.hasOwn(names, advice.after)) throw Error();
+                  row.append(el("small", "草稿建议 · 上一版" + names[advice.before] + "，当前版" + names[advice.after]));
+                }
                 button(row, "查看对比原文 " + title, () => {
                   const source = control.parentElement;
                   source.tabIndex = -1;
