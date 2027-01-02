@@ -70,7 +70,7 @@ def authority_digest(db):
     return authority.hexdigest()
 
 
-def _snapshot(path, *, revision_ref, blockers, next_step):
+def _snapshot(path, *, revision_ref, blockers, next_step, action_filter=None):
     if not isinstance(revision_ref, str) or not re.fullmatch(r"[A-Za-z0-9._/-]{1,80}", revision_ref):
         raise ValueError("invalid revision_ref")
     if not isinstance(blockers, (list, tuple)) or not all(isinstance(b, str) and b.strip() for b in blockers):
@@ -131,21 +131,24 @@ def _snapshot(path, *, revision_ref, blockers, next_step):
                     "reviewer": owner,
                 })
             elif state not in ("failed", "cancelled"):
-                action = _next_action(db, row, spec, now, current_pin)
-                if action == "resumable_tasks" and row["workflow"] == dialogue.FLOW and not transferable(row):
-                    action = "needs_authorization"
-                if action == "resumable_tasks" and row["workflow"] == document_domain.FLOW:
-                    # Re-read the bound envelope and parser grant in this snapshot.
-                    # A matching pin does not grant access to a host's binary offers.
-                    doc = document_domain.read_record(db, path, row, spec)
-                    if doc["approved_pin"] != doc["pin"]:
+                # Scoped callers need the entire ledger seal but must
+                # not open other workflows' inputs to project unused candidates.
+                if action_filter is None or action_filter(row):
+                    action = _next_action(db, row, spec, now, current_pin)
+                    if action == "resumable_tasks" and row["workflow"] == dialogue.FLOW and not transferable(row):
                         action = "needs_authorization"
-                if (action == "resumable_tasks" and row["workflow"] == installation.FLOW
-                        and spec["capability"] == installation.CAPABILITY):
-                    install = installation.read_record(db, path, row, spec)
-                    if install["approved_pin"] != install["pin"]:
-                        action = "needs_authorization"
-                actions[action].append(row["id"])
+                    if action == "resumable_tasks" and row["workflow"] == document_domain.FLOW:
+                        # Re-read the bound envelope and parser grant in this snapshot.
+                        # A matching pin does not grant access to a host's binary offers.
+                        doc = document_domain.read_record(db, path, row, spec)
+                        if doc["approved_pin"] != doc["pin"]:
+                            action = "needs_authorization"
+                    if (action == "resumable_tasks" and row["workflow"] == installation.FLOW
+                            and spec["capability"] == installation.CAPABILITY):
+                        install = installation.read_record(db, path, row, spec)
+                        if install["approved_pin"] != install["pin"]:
+                            action = "needs_authorization"
+                    actions[action].append(row["id"])
                 pending_pool.append({
                     "task": row["id"],
                     "workflow": row["workflow"],
@@ -181,6 +184,10 @@ def _snapshot(path, *, revision_ref, blockers, next_step):
 
 def verify_package(path, package, *, expected_revision=None):
     """Fail-closed verification of a neutral handoff package against live tasks.sqlite3."""
+    return _verify_package(path, package, expected_revision, None)
+
+
+def _verify_package(path, package, expected_revision, action_filter):
     if type(package) is not dict or "package_digest" not in package:
         raise ValueError("missing package_digest")
     claimed = package["package_digest"]
@@ -194,7 +201,8 @@ def verify_package(path, package, *, expected_revision=None):
     if expected_revision is not None and body.get("revision_ref") != expected_revision:
         raise ValueError("handoff revision conflict")
     current, actions = _snapshot(path, revision_ref=body.get("revision_ref"),
-                                 blockers=body.get("blockers"), next_step=body.get("next_step"))
+                                 blockers=body.get("blockers"), next_step=body.get("next_step"),
+                                 action_filter=action_filter)
     if _canonical(current) != _canonical(package):
         raise ValueError("stale or incomplete handoff")
     return _projection(current, actions, expected_revision is not None)

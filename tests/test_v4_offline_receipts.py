@@ -384,6 +384,23 @@ class CheckpointComparison(unittest.TestCase):
         return replay.compare_checkpoint(self.core.path, request, manifest=manifest, expected_digest=digest(manifest),
                                          **{**self.args, **changes})
 
+    def test_comparison_checks_entire_ledger_without_opening_unrelated_inputs(self):
+        import time
+        from unittest.mock import patch
+        from cognitive_os.task_core import handoff, document_domain as docs
+        self.core.workflow("owner", docs.FLOW, docs.PROJECT, docs.GOAL)
+        until = int(time.time()) + 600
+        item = docs.submit(self.core, "a"*32, content_bytes=b"unrelated", kind="txt", deadline=until)
+        docs.authorize(self.core, item["task"], fingerprint=item["fingerprint"], pin=item["pin"],
+                       until=until, confirmed=True)
+        package = handoff.build_package(self.core.path, revision_ref="b"*40)
+        with patch.object(docs, "_read", side_effect=AssertionError("unrelated input read")):
+            with self.assertRaises(ValueError):
+                self.check()
+            current = self.check(package=package, package_digest=package["package_digest"])
+            self.assertTrue(current["same_text"])
+            self.assertNotIn(item["task"], str(current))
+
     def test_usage_updates_require_independent_transcript_pin(self):
         raw = encode(codex_progress())
         before = self.core.path.read_bytes()

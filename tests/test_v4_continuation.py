@@ -159,6 +159,30 @@ class Continuation(OwnerFixture):
                        stop=lambda: False, expected_revision="1"*40)
         return cpu_batch.resume(self.core.path, package, ids, **{**options, **kwargs})
 
+    def test_calculation_preview_and_resume_do_not_open_unrelated_document_inputs(self):
+        from cognitive_os.task_core import document_domain as docs
+        from cognitive_os.task_core.owner_session import OwnerSession
+        owner = self.enterContext(OwnerSession(self.core.path, revision="1"*40,
+                                  principal=Principal("host", "local")))
+        self.http.remote_access.app.owner_session = owner
+        tasks = self.ready_batch()
+        self.core.workflow("owner", docs.FLOW, docs.PROJECT, docs.GOAL)
+        doc = docs.submit(self.core, "a"*32, kind="txt", content_bytes=b"other-workflow", deadline=self.until)
+        docs.authorize(self.core, doc["task"], fingerprint=doc["fingerprint"], pin=doc["pin"],
+                       until=self.until, confirmed=True)
+        checkpoint = self.checkpoint()
+        with patch.object(docs, "_read", side_effect=AssertionError("unrelated input read")):
+            preview = self.web(dict(operation="preview", project=None), action="ownerSession")
+            self.assertEqual(preview["total"], 4)
+            self.assertNotIn(doc["task"], str(preview))
+            task = tasks[0]["task"]
+            with self.assertRaises(PermissionError):
+                self.resume(checkpoint, [doc["task"]])
+            result = self.resume(checkpoint, [task])
+            self.assertEqual(result["review"], [task])
+        self.assertEqual(result["checkpoint"], self.checkpoint())
+        self.assertIsNone(self.core.status("owner", doc["task"])["current_attempt"])
+
     def test_checkpoint_projects_live_program_change_without_granting_or_charging(self):
         from cognitive_os.task_core import handoff
         ids = [entry["task"] for entry in self.ready_batch()]

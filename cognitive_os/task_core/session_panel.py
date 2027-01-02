@@ -14,7 +14,8 @@ PAGE_SIZE = 64
 def _preview(session, path, project, page, previous):
     integer(page)
     workflow = cpu.FLOW if project is None else projects.flow(project)
-    package, actions = handoff._snapshot(path, revision_ref=session.revision, blockers=(), next_step="")
+    package, actions = handoff._snapshot(path, revision_ref=session.revision, blockers=(), next_step="",
+                                         action_filter=lambda row: row["workflow"] == workflow)
     scope = {item["task"] for item in package["pending_pool"] if item["workflow"] == workflow}
     candidates = scope.intersection(actions["resumable_tasks"])
     excluded = {kind: len(scope.intersection(tasks)) for kind, tasks in actions.items()

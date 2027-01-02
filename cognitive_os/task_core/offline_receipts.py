@@ -331,7 +331,7 @@ def compare_checkpoint(path, request, *, codex_raw, claude_raw, manifest, expect
     result = compare(request, codex_raw=codex_raw, claude_raw=claude_raw,
                      manifest=manifest, expected_digest=expected_digest)
     task = frames(manifest)[0]["task"]
-    handoff.verify_package(path, frozen, expected_revision=expected_revision)
+    handoff._verify_package(path, frozen, expected_revision, lambda row: row["id"] == task)
     entries = [entry for section in ("pending_pool", "completed_evidence")
                for entry in frozen[section] if entry["task"] == task]
     require(len(entries) == 1 and entries[0]["input_hash"] == digest(request))

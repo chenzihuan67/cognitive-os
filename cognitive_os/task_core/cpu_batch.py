@@ -37,15 +37,21 @@ def resume(path, package, selected_ids, *, expected_revision, principal, confirm
             or any(type(t) is not str for t in selected_ids) or len(set(selected_ids)) != len(selected_ids)):
         raise ValueError("explicit unique selection required")
     frozen = json.loads(handoff._canonical(package))
-    status = handoff.verify_package(path, frozen, expected_revision=expected_revision)
+    workflow = cpu.FLOW if project is None else projects.flow(project)
+
+    def in_scope(row):
+        return row["workflow"] == workflow
+
+    status = handoff._verify_package(path, frozen, expected_revision, in_scope)
     if status["unresolved"] or frozen["blockers"] or not set(selected_ids) <= set(status["resumable_tasks"]):
         raise PermissionError("checkpoint not ready for selected work")
     by_id = {item["task"]: item for item in frozen["pending_pool"]}
     selected = [{k: by_id[t][k] for k in ("task", "revision", "fingerprint")} for t in selected_ids]
     result = _run(path, selected, principal, confirmed, stop, project, frozen["authority_digest"],
                   stop_event=stop_event)
-    return dict(result, previous_digest=frozen["package_digest"],
-                checkpoint=handoff.build_package(path, revision_ref=expected_revision))
+    checkpoint, _ = handoff._snapshot(path, revision_ref=expected_revision, blockers=(), next_step="",
+                                      action_filter=in_scope)
+    return dict(result, previous_digest=frozen["package_digest"], checkpoint=checkpoint)
 
 
 def _run(path, selected, principal, confirmed, stop, project, checkpoint, *, multiple=False, stop_event=None):

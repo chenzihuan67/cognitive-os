@@ -3145,6 +3145,12 @@ offline_terminal 增加显式 --task-history，单条模式保持原边界。固
 
 关联原需求 02,07,16,20,21,23,25,30,31,37,43,44,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-02m / 21n / 25ah · 管家与双回执仅复核所需候选
+
+跟查接力调用方发现，只预览本机计算和单条离线对照时也可能读取其他流程的资料。现在内部按计算流程或比对任务选择候选，所有账本历史、未决状态和整包摘要仍参与核对。测试拦截无关资料读取，验证预览、拒绝跨流程续领、选中计算续领、续领后整包相同与离线双端对照，旧整包仍拒绝。五模块 continuation、handoff、queue、offline_receipts、a5_handoff 共 72 项与 tests_browser.v4_session 通过。主动选择全包核对仍按说明验证各类候选。
+
+关联原需求 02,06,07,16,17,18,23,25,30,31,37,43,44,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 c1f3d2929c22ca88961465a141c2adaddbd1e451。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 R34 回归汇总及接力下载时动态候选变化提示。
+上一笔已回读提交 afaff38d083e575c1b81812303e503663495680c。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。记录 21897b2 的 R34 独立回归，再补接力下载时动态候选变化提示。
