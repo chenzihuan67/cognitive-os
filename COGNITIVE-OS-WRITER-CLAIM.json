@@ -1,6 +1,6 @@
 {
   "schema": "cognitive-os-single-writer:1",
-  "state": "CLAIMED",
+  "state": "RELEASED",
   "claimId": "company-codex-v4-bb09a645-5373-46d9-9d9a-e623e0e3d725",
   "collaborator": "Company Codex (public project only)",
   "claimedAt": "2027-01-01T10:27:00Z",
@@ -10,12 +10,12 @@
   "pr": 6,
   "experimentBranch": "dev/unified-task-core-20270101-t0b",
   "rule": "Exclusive writer. CAS lock and experiment ref. Release after evidence and handoff.",
-  "status": "Resumed V4 goal from 06f, isolated work only",
-  "next": "10 result versions, 23/25 handoff, 18/20 offline contracts, remaining V4 gaps",
+  "status": "Owner requested pause. Development stopped at V4-34ai/36t. R34 isolated regression at 21897b2, later work separately tested. E3 unverified. No installation or release.",
+  "next": "Wait for owner to resume. Read HANDOFF.md, verify latest dev and coordination refs and prior writer stopped, then authorized CAS. Next 03/04 pull record checks.",
   "candidateTree": "385e451134434f9d9fd13901afcd835d5a91a0d5",
-  "experimentHead": "6ad308c6fb00cbe55530cc2f39f32ffa62e74184",
-  "experimentTree": "183c4e34490cf7075dcde290b1b9b6e90ab9c683",
-  "verifiedAt": "2027-01-01T10:27:00Z",
+  "experimentHead": "a5ccf7848d8d05f6929246697c216e45f472e666",
+  "experimentTree": "2dedfaa83c4ec4249751f39dc0c9fa33ba36f6bf",
+  "verifiedAt": "2027-01-02T00:21:20Z",
   "publication": {
     "commit": "1a31a274f983b6ca3d4efb1be235dd1a3f24e91a",
     "run": 52999695521,
@@ -24,5 +24,6 @@
     "archiveSize": 6483656
   },
   "researchHead": "912afec1728c262d11d875e6127d957103fffc4e",
-  "priorBlob": "145ff69185d4198b4ca5906c586bf68b10b71cfb"
+  "priorBlob": "145ff69185d4198b4ca5906c586bf68b10b71cfb",
+  "releasedAt": "2027-01-02T00:21:20Z"
 }
