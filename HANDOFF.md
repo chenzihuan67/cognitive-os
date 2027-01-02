@@ -3127,6 +3127,12 @@ R30 的 v4_cleanup_history 在复查时失败，独立复现接力包也失败�
 
 关联原需求 07,16,18,23,25,26,30,31,36,37,42,44,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
 
+### V4-20l · 后台任务开始与逐次进度离线回查
+
+offline_terminal 增加显式 --task-history，单条模式保持原边界。固定 SDK 补验 task_started 与 task_progress。限定单任务单会话且已知工具编号一致，退出后的追加、重复编号、缺用量和超出 256 行均拒绝。逐项保留原始读数，不求和、不显示描述或工具名。tests.test_v4_terminal、tests.test_v4_offline_receipts、tests.test_v4_preflight 共 36 项含 CLI 子进程通过，固定 SDK 探针通过。只能证明输入样本在支持的范围内一致，不能证明事件无缺失、实际停机或接力交付。
+
+关联原需求 07,16,18,23,25,26,30,31,36,37,42,44,46，详见 [47 项交叉证据](docs/research/V4-CROSS-47.md)。
+
 ## 当前检查点
 
-上一笔已回读提交 4ef23f3f46903aa2f6d65a85e5808f491f057ff4。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 20 后台任务进度计数与诊断界限，跟踪 R34 全组回归。
+上一笔已回读提交 5edb0c7f4f0978359f0925ad504efa7b9ea52b3f。实时开发 HEAD 与协调锁为准，前任停止且 RELEASED 后才能 CAS 认领。[64 项矩阵](docs/research/V4-64.md)、[R1 固定证据](docs/research/V4-R1-47.md) 与 [47 项增量交叉证据](docs/research/V4-CROSS-47.md) 同时保留。整体 WIP，E3 未验，不可发布。继续 23/25 核对接力候选与接续原单，汇总 R34 独立回归。

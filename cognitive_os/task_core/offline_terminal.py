@@ -3,7 +3,7 @@ import json
 import sys
 
 from . import check_hash, digest, identifier
-from .offline_receipts import CLAUDE_REVISION, CODEX_REVISION, _nonnegative_int64, decode_frame, require
+from .offline_receipts import CLAUDE_REVISION, CODEX_REVISION, _nonnegative_int64, decode_frame, frames, require
 
 
 LIMIT = 256 * 1024
@@ -179,14 +179,24 @@ def _task_observation(event, binding):
         require(type(patch) is dict and set(patch) == {"status"}
                 and patch["status"] in ("pending", "running", "paused", "completed", "failed", "killed"))
         status = patch["status"]
+    elif event.get("subtype") in ("task_started", "task_progress"):
+        started = event["subtype"] == "task_started"
+        optional = "task_type" if started else "last_tool_name"
+        fields.add("description")
+        if not started:
+            fields.add("usage")
+            require(type(event.get("usage")) is dict)
+        require(set(event) - {"tool_use_id", optional} == fields and type(event["description"]) is str
+                and (event.get(optional) is None or type(event[optional]) is str))
+        status = None
     else:
         require(event.get("subtype") == "task_notification"
                 and set(event) - {"usage", "tool_use_id"} == fields | {"status", "output_file", "summary"}
                 and type(event["output_file"]) is str and type(event["summary"]) is str
                 and event["status"] in ("completed", "failed", "stopped"))
-        if event.get("tool_use_id") is not None:
-            identifier(event["tool_use_id"])
         status = event["status"]
+    if event.get("tool_use_id") is not None:
+        identifier(event["tool_use_id"])
     result = dict(subtype=event["subtype"], status=status,
                   terminal=status in ("completed", "failed", "killed", "stopped"))
     usage = event.get("usage")
@@ -199,7 +209,10 @@ def _task_observation(event, binding):
 def diagnose(raw, expected_digest):
     check_hash(expected_digest)
     require(type(raw) is bytes and 0 < len(raw) <= LIMIT and digest(raw) == expected_digest)
-    envelope = decode_frame(raw)
+    return _diagnose_frame(decode_frame(raw))
+
+
+def _diagnose_frame(envelope):
     require(set(envelope) == {"binding", "event"})
     binding, event = envelope["binding"], envelope["event"]
     require(type(binding) is dict and type(event) is dict)
@@ -234,13 +247,46 @@ def diagnose(raw, expected_digest):
     return report
 
 
+def task_history(raw, expected_digest):
+    """One ordered capture from task_started through at most one terminal signal."""
+    check_hash(expected_digest)
+    require(type(raw) is bytes and len(raw) <= LIMIT and digest(raw) == expected_digest)
+    observed = []
+    seen = set()
+    for record in frames(raw):
+        report = _diagnose_frame(record)
+        require(report["category"] == "background_task")
+        item = report["reported_task"]
+        event = record["event"]
+        identity = (event["session_id"], event["task_id"])
+        require(event["uuid"] not in seen)
+        seen.add(event["uuid"])
+        if not observed:
+            require(item["subtype"] == "task_started")
+            source = identity
+            tool = event.get("tool_use_id")
+        else:
+            require(identity == source and item["subtype"] != "task_started" and not observed[-1]["terminal"])
+            if event.get("tool_use_id") is not None:
+                require(tool in (None, event["tool_use_id"]))
+                tool = event["tool_use_id"]
+        observed.append(item)
+    # Preserve individual readings. Summing progress reports can double count usage.
+    report["category"] = "background_history"
+    del report["reported_task"]
+    report["observations"] = observed
+    return report
+
+
 def main():
     import argparse
     parser = argparse.ArgumentParser(description="核对离线异常终态、助理报错、后台任务或会话限额观察，不确认停机、不重试、不切换账号。")
     parser.add_argument("--digest", required=True)
+    parser.add_argument("--task-history", action="store_true", help="按输入顺序核对同一后台任务的多行观察")
     options = parser.parse_args()
     try:
-        report = diagnose(sys.stdin.buffer.read(LIMIT + 1), options.digest)
+        parse = task_history if options.task_history else diagnose
+        report = parse(sys.stdin.buffer.read(LIMIT + 1), options.digest)
     except (ValueError, TypeError, KeyError):
         print("记录未能核对，请检查独立摘要、归属及记录格式。", file=sys.stderr)
         return 1

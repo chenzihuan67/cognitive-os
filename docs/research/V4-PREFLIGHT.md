@@ -152,6 +152,8 @@ Codex 的 binding 仅含 protocol（codex）、thread_id 和 turn_id。event 只
 
 Claude 后台任务的单条 system 观察要求 binding 仅含 protocol（claude）、session_id、task_id、event_id，分别核对会话、后台任务和事件 uuid。task_updated 只接收仅含 status 的 patch，支持 pending、running、paused、completed、failed、killed。task_notification 接受 completed、failed、stopped。可选 usage 必须同时提供非负整数 total_tokens、tool_uses、duration_ms。输出 reported_task 保留通知类型与原状态，terminal 仅指该后台任务报告了结束状态。即使没有另一种通知，也可单独核对。缺少事件身份、仅有结果或时间的补丁不在此子集。不会读取 output_file，不回显路径或摘要，不推算主任务费用，不确认实际停止，也不改动账本。
 
+同命令加 `--task-history` 可读最多 256 行 JSONL，总计仍限 256 KiB，每行沿用同样绑定。截取范围从一条 task_started 到首个结束状态或最后一次采样。允许 task_progress（必含 usage）、上述状态补丁和通知。任务、会话、已知工具编号必须一致，事件 uuid 不得重复，结束后追加会被拒绝。按输入顺序列出每次读数，不求和。开始和进度没有显式 status，输出 null。独立摘要绑定整份记录，不能证明事件无遗漏、时序真实或进程仍在运行。
+
 Claude 结果事件的 binding 仅含 protocol（claude）、session_id、prompt_id、result_uuid。event 为单条 SDK result，核对唯一用户消息和结果编号。异常识别范围包括 aborted_streaming、aborted_tools、max_turns、无终止原因与 HTTP 错误码的 error_max_budget_usd、api_error（可缺少 HTTP 状态）和带 4xx/5xx 状态的错误。即便 subtype 为 success，is_error 为真时仍按错误处理。固定 SDK 探针通过消息解析器验证七条合成异常样本和一条工具延后样本的字段，不代表真实 CLI 的全部输出形式。结果事件不能单独证明使用了哪个模型。另支持 deferred_tool_use 的严格子集，要求原工具调用具备编号、名称与对象参数，外层 success、无错误、无结果和终止原因。只报告 deferred，不显示工具与入参，也不执行、恢复或视作停止证明。
 
 Claude 的 rate_limit_event 另用 protocol（claude）、session_id、event_id 绑定会话及 uuid，不能带提示编号或结果编号。使用上方同一离线命令。输出 status 为 observation，category 为 session_rate_limit。reported_limit 只显示通知中提供的状态、窗口、使用比例、重置时间与超额状态和重置时间，不回显自由文本。三种状态 allowed、allowed_warning、rejected 均不授予执行或超额付费权限，也不证明具体任务的提交、停止或剩余额度。仅接受单条有独立摘要的观察，不将其混入成功结果。

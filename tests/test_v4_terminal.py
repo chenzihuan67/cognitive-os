@@ -93,7 +93,55 @@ def background():
         for value in ("completed", "failed", "stopped")]
 
 
+def background_progress():
+    base = dict(type="system", session_id="private-session", task_id="private-task",
+                description="private-description", tool_use_id="private-tool")
+    return [dict(base, subtype="task_started", task_type="private-type", uuid="start"),
+            dict(base, subtype="task_progress", last_tool_name="private-name", uuid="progress",
+                 usage=dict(total_tokens=32, tool_uses=1, duration_ms=55))]
+
+
 class Terminal(unittest.TestCase):
+    def test_background_history_is_bound_and_does_not_accumulate_or_confirm_delivery(self):
+        def records(items):
+            return encode([dict(binding=dict(protocol="claude", session_id=e["session_id"], event_id=e["uuid"],
+                                             task_id=e["task_id"]), event=e) for e in items])
+
+        start, progress = background_progress()
+        stopped = background()[-1]
+        killed = background()[5]
+        again = dict(progress, uuid="again")
+        for last in (stopped, killed, again):
+            raw = records([start, progress, last])
+            result = terminal.task_history(raw, digest(raw))
+            self.assertEqual(result["category"], "background_history")
+            entries = result["observations"]
+            self.assertEqual(len(entries), 3)
+            self.assertEqual(entries[1]["usage"], progress["usage"])
+            self.assertEqual(entries[-1]["terminal"], last is not again)
+            self.assertIsNone(entries[0]["status"])
+            self.assertNotIn("private", json.dumps(result))
+            self.assertNotIn("usage", result)
+            self.assertFalse(result["stop_verified"] or result["delivery_verified"] or result["automatic_retry"])
+            self.assertIsNone(result["actual_cost"])
+            self.assertEqual(result["authority"], "none")
+            with self.assertRaises(ValueError):
+                terminal.task_history(raw, "0"*64)
+            with self.assertRaises(ValueError):
+                check(raw)
+        out = subprocess.run([sys.executable, "-B", "-S", "-m", terminal.__name__, "--task-history",
+                              "--digest", digest(raw)], input=raw, capture_output=True, check=True)
+        self.assertEqual(json.loads(out.stdout), result)
+        for items in ([progress], [start, progress, progress], [start, dict(start, uuid="new")],
+                      [start, stopped, again], [start, killed, dict(stopped, uuid="last")],
+                      [start, dict(progress, usage=None)], [start, dict(progress, tool_use_id="different")],
+                      [start, dict(progress, task_id="other")], [start, dict(stopped, session_id="other")],
+                      [start, dict(progress, last_tool_name=1)],
+                      [start] + [dict(progress, uuid=str(i)) for i in range(256)]):
+            invalid = records(items)
+            with self.assertRaises(ValueError):
+                terminal.task_history(invalid, digest(invalid))
+
     def test_background_notification_and_patch_are_separate_observations(self):
         binding = dict(protocol="claude", session_id="private-session", event_id="private-event", task_id="private-task")
 
